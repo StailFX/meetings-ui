@@ -32,7 +32,16 @@ describe('replica-ui-guard', () => {
     expect(r.code).toBe(0);
   });
 
+  it('distinguishes JSX components from native HTML elements', () => {
+    const kit = fixture({ 'src/App.tsx': '<Select /> <Details /> <Summary /> <Progress />' });
+    expect(run(join(kit, 'src')).code).toBe(0);
+    const html = fixture({ 'src/index.html': '<SELECT></SELECT>' });
+    expect(run(join(html, 'src')).code).toBe(1);
+  });
+
   it.each([
+    ['progress', '<progress value="1" />'],
+    ['meter', '<meter value="1" />'],
     ['select', `const a = ${lt}select value="x" />;`],
     ['details', `${lt}details open>${lt}/details>`],
     ['summary', `${lt}summary>x${lt}/summary>`],

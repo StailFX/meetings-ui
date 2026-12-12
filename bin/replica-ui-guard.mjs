@@ -11,6 +11,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 
 const RULES = [
+  { id: 'progress', re: /<(progress|meter)[\s>/]/i, hint: 'используйте ProgressBar из @replica/ui' },
   { id: 'select', re: /<select[\s>/]/i, hint: 'используйте Select или Combobox из @replica/ui' },
   { id: 'details', re: /<details[\s>/]/i, hint: 'используйте Disclosure из @replica/ui' },
   { id: 'summary', re: /<summary[\s>/]/i, hint: 'используйте Disclosure из @replica/ui' },
@@ -22,6 +23,11 @@ const RULES = [
   { id: 'input-checkbox', re: /type\s*[=:]\s*\{?\s*["'`]checkbox["'`]/i, hint: 'используйте Checkbox или Switch из @replica/ui' },
   { id: 'input-radio', re: /type\s*[=:]\s*\{?\s*["'`]radio["'`]/i, hint: 'используйте Select или Tabs из @replica/ui' },
 ];
+
+// JSX names starting with an uppercase letter refer to components.
+const JSX_RULES = RULES.map(rule => rule.re.source.startsWith('<')
+  ? { ...rule, re: new RegExp(rule.re.source) }
+  : rule);
 
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'coverage', '.git']);
 
@@ -68,7 +74,8 @@ export function runGuard(dirs, exts = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.c
   }
   const problems = [];
   for (const f of files) {
-    for (const hit of scanSource(readFileSync(f, 'utf8'))) problems.push({ file: f, ...hit });
+    const rules = /\.(html|vue)$/i.test(f) ? RULES : JSX_RULES;
+    for (const hit of scanSource(readFileSync(f, 'utf8'), rules)) problems.push({ file: f, ...hit });
   }
   return { files: files.length, problems };
 }
