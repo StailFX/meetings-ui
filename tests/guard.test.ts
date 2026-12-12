@@ -1,0 +1,63 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const BIN = resolve(__dirname, '../bin/replica-ui-guard.mjs');
+
+function run(dir: string): { code: number; out: string } {
+  try {
+    const out = execFileSync(process.execPath, [BIN, dir], { encoding: 'utf8', stdio: 'pipe' });
+    return { code: 0, out };
+  } catch (e) {
+    const err = e as { status: number; stderr: string };
+    return { code: err.status, out: err.stderr };
+  }
+}
+
+function fixture(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), 'rui-guard-'));
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(join(dir, name, '..'), { recursive: true });
+    writeFileSync(join(dir, name), text);
+  }
+  return dir;
+}
+
+const lt = '<';
+
+describe('replica-ui-guard', () => {
+  it('проходит на src кита', () => {
+    const r = run(resolve(__dirname, '../src'));
+    expect(r.code).toBe(0);
+  });
+
+  it.each([
+    ['select', `const a = ${lt}select value="x" />;`],
+    ['details', `${lt}details open>${lt}/details>`],
+    ['summary', `${lt}summary>x${lt}/summary>`],
+    ['date', `${lt}input type="date" />`],
+    ['date в фигурных скобках', `${lt}input type={'date'} />`],
+    ['datetime-local', `${lt}input type="datetime-local" />`],
+    ['checkbox', `${lt}input type="checkbox" />`],
+    ['radio', `${lt}input type='radio' />`],
+    ['createElement-объект', `el = { type: "checkbox" }`],
+  ])('падает на %s', (_name, code) => {
+    const dir = fixture({ 'src/App.tsx': code });
+    const r = run(join(dir, 'src'));
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('App.tsx:1');
+  });
+
+  it('разрешает text/email/password, textarea и hidden', () => {
+    const dir = fixture({
+      'src/ok.tsx': [`${lt}input type="text" />`, `${lt}input type="email" />`, `${lt}input type="password" />`, `${lt}textarea />`, `${lt}input type="hidden" />`, `${lt}input type="file" />`].join('\n'),
+    });
+    expect(run(join(dir, 'src')).code).toBe(0);
+  });
+
+  it('пропускает node_modules и dist', () => {
+    const dir = fixture({ 'src/node_modules/x.js': `${lt}select>`, 'src/dist/y.js': `${lt}details>` });
+    expect(run(join(dir, 'src')).code).toBe(0);
+  });
+});

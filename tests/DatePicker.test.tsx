@@ -1,0 +1,154 @@
+import { useState } from 'react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { DatePicker } from '../src';
+
+const TODAY = '2026-12-12';
+
+function cell(iso: string) {
+  return document.querySelector<HTMLElement>(`[data-date="${iso}"]`)!;
+}
+
+describe('DatePicker', () => {
+  it('кнопка-триггер с aria-haspopup=dialog; без нативного input date', () => {
+    render(<DatePicker label="Дата встречи" today={TODAY} />);
+    const trigger = screen.getByRole('button', { name: /Дата встречи/ });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveTextContent('Выберите дату');
+    expect(document.querySelector('input[type="date"]')).toBeNull();
+  });
+
+  it('открывает календарь: ru, неделя с понедельника, выходные помечены, фокус на сегодня', async () => {
+    render(<DatePicker label="Дата" today={TODAY} />);
+    await userEvent.click(screen.getByRole('button', { name: /Дата/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Декабрь 2026' });
+    const heads = within(dialog).getAllByRole('columnheader').map((h) => h.textContent);
+    expect(heads).toEqual(['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']);
+    expect(within(dialog).getByRole('grid')).toBeInTheDocument();
+    expect(cell('2026-12-12')).toHaveFocus();
+    expect(cell('2026-12-12')).toHaveAttribute('aria-current', 'date');
+    expect(cell('2026-12-12')).toHaveAttribute('data-weekend', 'true'); // суббота
+    expect(cell('2026-12-14')).toHaveAttribute('data-weekend', 'false');
+    expect(cell('2026-12-12')).toHaveAccessibleName('12 декабря 2026, суббота');
+    // 1 декабря 2026 — вторник: первая ячейка (Пн) пустая
+    const firstRow = within(dialog).getAllByRole('row')[1];
+    expect(within(firstRow).getAllByRole('gridcell')[1]).toHaveAttribute('data-date', '2026-12-01');
+  });
+
+  it('клавиатура: стрелки, Home/End, PageUp/PageDown, Shift+PageDown, Enter выбирает ISO', async () => {
+    const onChange = jest.fn();
+    render(<DatePicker label="Дата" today={TODAY} onChange={onChange} />);
+    await userEvent.click(screen.getByRole('button', { name: /Дата/ }));
+    await userEvent.keyboard('{ArrowRight}');
+    expect(cell('2026-12-13')).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(cell('2026-12-20')).toHaveFocus();
+    await userEvent.keyboard('{Home}');
+    expect(cell('2026-12-14')).toHaveFocus();
+    await userEvent.keyboard('{End}');
+    expect(cell('2026-12-20')).toHaveFocus();
+    await userEvent.keyboard('{ArrowUp}{ArrowLeft}');
+    expect(cell('2026-12-12')).toHaveFocus();
+    await userEvent.keyboard('{PageDown}');
+    expect(screen.getByRole('dialog', { name: 'Январь 2027' })).toBeInTheDocument();
+    expect(cell('2027-01-12')).toHaveFocus();
+    await userEvent.keyboard('{PageUp}{PageUp}');
+    expect(cell('2026-11-12')).toHaveFocus();
+    await userEvent.keyboard('{Shift>}{PageDown}{/Shift}');
+    expect(cell('2027-11-12')).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(onChange).toHaveBeenCalledWith('2027-11-12');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const trigger = screen.getByRole('button', { name: /Дата/ });
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveTextContent('12 ноября 2027');
+  });
+
+  it('31 января + месяц → 28 февраля', async () => {
+    render(<DatePicker label="Дата" today="2027-01-31" />);
+    await userEvent.click(screen.getByRole('button', { name: /Дата/ }));
+    await userEvent.keyboard('{PageDown}');
+    expect(cell('2027-02-28')).toHaveFocus();
+  });
+
+  it('Escape закрывает и возвращает фокус', async () => {
+    render(<DatePicker label="Дата" today={TODAY} />);
+    const trigger = screen.getByRole('button', { name: /Дата/ });
+    await userEvent.click(trigger);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('«Сегодня» и «Очистить»', async () => {
+    const onChange = jest.fn();
+    render(<DatePicker label="Дата" today={TODAY} defaultValue="2026-12-01" onChange={onChange} name="date" />);
+    const trigger = screen.getByRole('button', { name: /Дата/ });
+    expect(trigger).toHaveAccessibleName('Дата 1 декабря 2026');
+    await userEvent.click(trigger);
+    expect(cell('2026-12-01')).toHaveAttribute('aria-selected', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Сегодня' }));
+    expect(onChange).toHaveBeenLastCalledWith('2026-12-12');
+    expect(document.querySelector('input[name="date"]')).toHaveValue('2026-12-12');
+    await userEvent.click(trigger);
+    await userEvent.click(screen.getByRole('button', { name: 'Очистить' }));
+    expect(onChange).toHaveBeenLastCalledWith(null);
+    expect(trigger).toHaveTextContent('Выберите дату');
+  });
+
+  it('min/max: даты вне диапазона aria-disabled и не выбираются, кнопки месяцев блокируются', async () => {
+    const onChange = jest.fn();
+    render(<DatePicker label="Дата" today={TODAY} min="2026-12-10" max="2026-12-20" onChange={onChange} />);
+    await userEvent.click(screen.getByRole('button', { name: /Дата/ }));
+    expect(cell('2026-12-09')).toHaveAttribute('aria-disabled', 'true');
+    expect(cell('2026-12-21')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Предыдущий месяц' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Следующий месяц' })).toBeDisabled();
+    await userEvent.click(cell('2026-12-09'));
+    expect(onChange).not.toHaveBeenCalled();
+    await userEvent.click(cell('2026-12-15'));
+    expect(onChange).toHaveBeenCalledWith('2026-12-15');
+  });
+
+  it('«Сегодня» недоступна вне диапазона', async () => {
+    render(<DatePicker label="Дата" today={TODAY} min="2027-01-01" />);
+    await userEvent.click(screen.getByRole('button', { name: /Дата/ }));
+    expect(screen.getByRole('button', { name: 'Сегодня' })).toBeDisabled();
+    expect(cell('2027-01-01')).toHaveFocus();
+  });
+
+  it('Tab циклится внутри календаря', async () => {
+    render(<DatePicker label="Дата" today={TODAY} defaultValue="2026-12-05" />);
+    await userEvent.click(screen.getByRole('button', { name: /Дата/ }));
+    expect(cell('2026-12-05')).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Сегодня' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Очистить' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Предыдущий месяц' })).toHaveFocus();
+  });
+
+  it('controlled', async () => {
+    function C() {
+      const [v, setV] = useState<string | null>('2026-12-03');
+      return <DatePicker label="Дата" today={TODAY} value={v} onChange={setV} />;
+    }
+    render(<C />);
+    const trigger = screen.getByRole('button', { name: /Дата/ });
+    expect(trigger).toHaveTextContent('3 декабря 2026');
+    await userEvent.click(trigger);
+    await userEvent.keyboard('{ArrowRight}{Enter}');
+    expect(trigger).toHaveTextContent('4 декабря 2026');
+  });
+
+  it('disabled', async () => {
+    render(<DatePicker label="Дата" today={TODAY} disabled error="Обязательно" />);
+    const trigger = screen.getByRole('button', { name: /Дата/ });
+    expect(trigger).toBeDisabled();
+    expect(trigger).toHaveAttribute('aria-invalid', 'true');
+    await userEvent.click(trigger);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});

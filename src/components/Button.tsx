@@ -1,0 +1,207 @@
+import { css } from '@emotion/react';
+import {
+  forwardRef,
+  type AnchorHTMLAttributes,
+  type ButtonHTMLAttributes,
+  type MouseEvent,
+  type Ref,
+  type ReactNode,
+} from 'react';
+import { tokens as t, transition } from '../tokens';
+import { Spinner } from './Spinner';
+
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonSize = 'sm' | 'md';
+
+interface CommonProps {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  /** Показывает спиннер, ставит aria-busy и блокирует нажатия. */
+  loading?: boolean;
+  /** Текст для скринридера во время loading. */
+  loadingLabel?: string;
+  fullWidth?: boolean;
+  iconLeft?: ReactNode;
+  iconRight?: ReactNode;
+  children?: ReactNode;
+}
+
+export type ButtonAsButtonProps = CommonProps &
+  Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & { as?: 'button' };
+export type ButtonAsLinkProps = CommonProps &
+  Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'children'> & { as: 'a'; disabled?: boolean };
+export type ButtonProps = ButtonAsButtonProps | ButtonAsLinkProps;
+
+const variants: Record<ButtonVariant, ReturnType<typeof css>> = {
+  primary: css`
+    background: ${t.color.pine};
+    color: #fff;
+    border-color: ${t.color.pine};
+    &:hover:not([aria-disabled='true']) {
+      background: ${t.color.pineHover};
+      border-color: ${t.color.pineHover};
+    }
+    &:active:not([aria-disabled='true']) {
+      background: ${t.color.pineDeep};
+    }
+  `,
+  secondary: css`
+    background: ${t.color.surface};
+    color: ${t.color.pine};
+    border-color: ${t.color.lineStrong};
+    &:hover:not([aria-disabled='true']) {
+      border-color: ${t.color.pine};
+      background: ${t.color.surfaceSoft};
+    }
+  `,
+  ghost: css`
+    background: transparent;
+    color: ${t.color.pine};
+    border-color: transparent;
+    &:hover:not([aria-disabled='true']) {
+      background: ${t.color.pineSoft};
+    }
+  `,
+  danger: css`
+    background: ${t.color.coral};
+    color: #fff;
+    border-color: ${t.color.coral};
+    &:hover:not([aria-disabled='true']) {
+      background: ${t.color.coralHover};
+      border-color: ${t.color.coralHover};
+    }
+  `,
+};
+
+const baseCss = css`
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: ${t.radius.sm};
+  font-family: ${t.font.sans};
+  font-weight: ${t.font.weight.semibold};
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: ${transition(['background-color', 'border-color', 'color', 'box-shadow', 'transform'], 'fast')};
+
+  &:focus-visible {
+    outline: 2px solid ${t.color.pine};
+    outline-offset: 2px;
+  }
+  &:active:not([aria-disabled='true']) {
+    transform: translateY(1px);
+  }
+  &[aria-disabled='true'] {
+    background: ${t.color.disabledBg};
+    border-color: ${t.color.line};
+    color: ${t.color.disabledInk};
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+  &[aria-busy='true'] {
+    cursor: progress;
+  }
+`;
+
+const sizes: Record<ButtonSize, ReturnType<typeof css>> = {
+  sm: css`
+    min-height: ${t.control.heightSm};
+    padding: 6px 12px;
+    font-size: ${t.font.size.sm};
+  `,
+  md: css`
+    min-height: ${t.control.heightMd};
+    padding: 9px 16px;
+    font-size: ${t.font.size.md};
+  `,
+};
+
+/**
+ * Кнопка. Disabled реализован через aria-disabled, чтобы кнопка оставалась
+ * в фокусе и подсказка о причине читалась скринридером.
+ */
+export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonProps>(function Button(props, ref) {
+  const {
+    variant = 'primary',
+    size = 'md',
+    loading = false,
+    loadingLabel = 'Загрузка',
+    fullWidth,
+    iconLeft,
+    iconRight,
+    children,
+    disabled,
+    onClick,
+    ...rest
+  } = props as CommonProps & {
+    disabled?: boolean;
+    onClick?: (e: MouseEvent<HTMLElement>) => void;
+    as?: 'a' | 'button';
+    [key: string]: unknown;
+  };
+  const inactive = Boolean(disabled || loading);
+  const styles = [baseCss, sizes[size], variants[variant], fullWidth && css({ width: '100%' })];
+  const content = (
+    <>
+      {loading ? <Spinner size={size === 'sm' ? 14 : 16} /> : iconLeft}
+      <span>{children}</span>
+      {!loading && iconRight}
+      {loading && (
+        <span css={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+          {loadingLabel}
+        </span>
+      )}
+    </>
+  );
+  const handleClick = (e: MouseEvent<HTMLElement>) => {
+    if (inactive) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    onClick?.(e);
+  };
+
+  if (rest.as === 'a') {
+    const { as: _as, href, ...anchorRest } = rest as { as: 'a'; href?: string } & Record<string, unknown>;
+    return (
+      <a
+        {...(anchorRest as AnchorHTMLAttributes<HTMLAnchorElement>)}
+        ref={ref as Ref<HTMLAnchorElement>}
+        href={inactive ? undefined : href}
+        role={inactive ? 'link' : undefined}
+        tabIndex={inactive ? 0 : (anchorRest.tabIndex as number | undefined)}
+        aria-disabled={inactive || undefined}
+        aria-busy={loading || undefined}
+        css={styles}
+        onClick={handleClick}
+      >
+        {content}
+      </a>
+    );
+  }
+  const { as: _as, type = 'button', ...buttonRest } = rest as { as?: 'button'; type?: 'button' | 'submit' | 'reset' } & Record<
+    string,
+    unknown
+  >;
+  return (
+    <button
+      {...(buttonRest as ButtonHTMLAttributes<HTMLButtonElement>)}
+      ref={ref as Ref<HTMLButtonElement>}
+      type={type}
+      aria-disabled={inactive || undefined}
+      aria-busy={loading || undefined}
+      css={styles}
+      onClick={handleClick}
+    >
+      {content}
+    </button>
+  );
+});
