@@ -1841,23 +1841,28 @@ function TagInput({
   ) });
 }
 const indeterminate = react.keyframes`
-  from { transform: translateX(-100%); }
-  to { transform: translateX(250%); }
+  from { transform: translateX(0); }
+  to { transform: translateX(150%); }
 `;
 const rootCss$1 = react.css`
   display: grid;
-  gap: 6px;
+  min-width: 0;
+  gap: 10px;
   font-family: ${Skeleton.tokens.font.sans};
 `;
 const headCss$1 = react.css`
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
   gap: 8px;
   color: ${Skeleton.tokens.color.ink};
   font-size: ${Skeleton.tokens.font.size.sm};
   font-weight: ${Skeleton.tokens.font.weight.medium};
-  span:last-of-type {
-    color: ${Skeleton.tokens.color.muted};
+  span[aria-hidden] {
+    margin-inline-start: auto;
+    color: ${Skeleton.tokens.color.pine};
+    font-weight: 650;
     font-variant-numeric: tabular-nums;
   }
 `;
@@ -1866,11 +1871,26 @@ const trackCss = react.css`
   overflow: hidden;
   border-radius: ${Skeleton.tokens.radius.pill};
   background: ${Skeleton.tokens.color.track};
+  box-shadow: inset 0 0 0 1px rgb(16 63 54 / 7%);
+  &[aria-valuenow]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent calc(100% - 2px), rgb(255 255 255 / 68%) 0)
+      0 0 / 25% 100%;
+    pointer-events: none;
+  }
 `;
 const fillCss = react.css`
   height: 100%;
   border-radius: inherit;
-  transition: ${Skeleton.transition(["width", "background-color"], "slow")};
+  transform-origin: left center;
+  transition: ${Skeleton.transition(["transform", "background-color"], "slow")};
+  background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 13%));
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    animation: none !important;
+  }
 `;
 const toneColor = {
   pine: Skeleton.tokens.color.pine,
@@ -1921,13 +1941,13 @@ function Bar({
         "aria-busy": role === "progressbar" && !determinate ? true : void 0,
         css: trackCss,
         style: { height },
-        children: determinate ? /* @__PURE__ */ jsxRuntime.jsx("div", { css: fillCss, style: { width: `${pct}%`, background: toneColor[resolvedTone] } }) : /* @__PURE__ */ jsxRuntime.jsx(
+        children: determinate ? /* @__PURE__ */ jsxRuntime.jsx("div", { css: fillCss, style: { transform: `scaleX(${pct / 100})`, backgroundColor: toneColor[resolvedTone] } }) : /* @__PURE__ */ jsxRuntime.jsx(
           "div",
           {
             css: [fillCss, react.css`
               width: 40%;
-              background: ${Skeleton.tokens.color.pine};
-              animation: ${indeterminate} 1.4s ${"cubic-bezier(0.2, 0, 0, 1)"} infinite;
+              background-color: ${Skeleton.tokens.color.pine};
+              animation: ${indeterminate} 1.2s ease-in-out infinite alternate;
             `]
           }
         )
