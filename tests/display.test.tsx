@@ -28,6 +28,15 @@ describe('tokens', () => {
 });
 
 describe('ProgressBar / Meter', () => {
+  it('uses the true fill fraction and keeps a stable track when the value changes', () => {
+    const { rerender } = render(<ProgressBar label="Запись" value={1} max={4} />);
+    const track = screen.getByRole('progressbar');
+    expect(track.firstElementChild).toHaveStyle({ transform: 'scaleX(0.25)' });
+    rerender(<ProgressBar label="Запись" value={5} max={4} />);
+    expect(track.firstElementChild).toHaveStyle({ transform: 'scaleX(1)' });
+    rerender(<ProgressBar label="Запись" value={0} />);
+    expect(track.firstElementChild).toHaveStyle({ transform: 'scaleX(0)' });
+  });
   it('progressbar: aria-value*, подпись', () => {
     render(<ProgressBar label="Загрузка" value={40} />);
     const bar = screen.getByRole('progressbar', { name: 'Загрузка' });
