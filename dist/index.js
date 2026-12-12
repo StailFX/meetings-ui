@@ -1840,23 +1840,28 @@ function TagInput({
   ) });
 }
 const indeterminate = keyframes`
-  from { transform: translateX(-100%); }
-  to { transform: translateX(250%); }
+  from { transform: translateX(0); }
+  to { transform: translateX(150%); }
 `;
 const rootCss$1 = css`
   display: grid;
-  gap: 6px;
+  min-width: 0;
+  gap: 10px;
   font-family: ${tokens.font.sans};
 `;
 const headCss$1 = css`
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
   gap: 8px;
   color: ${tokens.color.ink};
   font-size: ${tokens.font.size.sm};
   font-weight: ${tokens.font.weight.medium};
-  span:last-of-type {
-    color: ${tokens.color.muted};
+  span[aria-hidden] {
+    margin-inline-start: auto;
+    color: ${tokens.color.pine};
+    font-weight: 650;
     font-variant-numeric: tabular-nums;
   }
 `;
@@ -1865,11 +1870,26 @@ const trackCss = css`
   overflow: hidden;
   border-radius: ${tokens.radius.pill};
   background: ${tokens.color.track};
+  box-shadow: inset 0 0 0 1px rgb(16 63 54 / 7%);
+  &[aria-valuenow]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent calc(100% - 2px), rgb(255 255 255 / 68%) 0)
+      0 0 / 25% 100%;
+    pointer-events: none;
+  }
 `;
 const fillCss = css`
   height: 100%;
   border-radius: inherit;
-  transition: ${transition(["width", "background-color"], "slow")};
+  transform-origin: left center;
+  transition: ${transition(["transform", "background-color"], "slow")};
+  background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 13%));
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    animation: none !important;
+  }
 `;
 const toneColor = {
   pine: tokens.color.pine,
@@ -1920,13 +1940,13 @@ function Bar({
         "aria-busy": role === "progressbar" && !determinate ? true : void 0,
         css: trackCss,
         style: { height },
-        children: determinate ? /* @__PURE__ */ jsx("div", { css: fillCss, style: { width: `${pct}%`, background: toneColor[resolvedTone] } }) : /* @__PURE__ */ jsx(
+        children: determinate ? /* @__PURE__ */ jsx("div", { css: fillCss, style: { transform: `scaleX(${pct / 100})`, backgroundColor: toneColor[resolvedTone] } }) : /* @__PURE__ */ jsx(
           "div",
           {
             css: [fillCss, css`
               width: 40%;
-              background: ${tokens.color.pine};
-              animation: ${indeterminate} 1.4s ${"cubic-bezier(0.2, 0, 0, 1)"} infinite;
+              background-color: ${tokens.color.pine};
+              animation: ${indeterminate} 1.2s ease-in-out infinite alternate;
             `]
           }
         )
