@@ -44,7 +44,7 @@ export function scanSource(text, rules = RULES) {
   const lines = text.split(/\r?\n/);
   lines.forEach((line, i) => {
     for (const rule of rules) {
-      if (rule.re.test(line)) hits.push({ line: i + 1, rule: rule.id, hint: rule.hint, text: line.trim() });
+      if (rule.re.test(line + "\n")) hits.push({ line: i + 1, rule: rule.id, hint: rule.hint, text: line.trim() });
     }
   });
   return hits;

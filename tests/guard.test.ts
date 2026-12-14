@@ -82,3 +82,7 @@ it('application policy rejects browser dialogs, native controls and styled DOM b
   const good = fixture({ 'app.tsx': '<Button />; <ButtonBase />; <Dialog />; <audio preload="none" />' });
   expect(run(good, '--app').code).toBe(0);
 });
+
+it('rejects a native button even if props start on the next line', () => {
+  expect(run(fixture({ 'App.tsx': '<button\n type="button" />' }), '--app').code).toBe(1);
+});
