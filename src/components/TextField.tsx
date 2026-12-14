@@ -1,6 +1,8 @@
 import { css } from '@emotion/react';
-import { forwardRef, type ChangeEvent, type InputHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useRef, type ChangeEvent, type InputHTMLAttributes, type ReactNode } from 'react';
 import { tokens as t } from '../tokens';
+import { CloseIcon } from '../icons';
+import { IconButton } from './Button';
 import { controlCss } from '../styles';
 import { FormField, type FieldBaseProps } from './FormField';
 
@@ -47,7 +49,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
             ref={ref}
             type={type}
             required={required}
-            css={[controlCss, startAdornment && { paddingLeft: 36 }, endAdornment && { paddingRight: 44 }]}
+            css={[controlCss, startAdornment && { paddingLeft: 36 }, endAdornment && { paddingRight: 54 }]}
             onChange={(e) => {
               onChange?.(e);
               onValueChange?.(e.target.value, e);
@@ -59,3 +61,31 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
     </FormField>
   );
 });
+
+export interface SearchFieldProps extends Omit<TextFieldProps, 'type' | 'defaultValue' | 'value' | 'onValueChange' | 'onChange' | 'endAdornment'> {
+  value: string;
+  onValueChange: (value: string) => void;
+  clearLabel?: string;
+}
+
+/** Поиск с единым действием очистки и возвратом фокуса к строке. */
+export function SearchField({ value, onValueChange, clearLabel = 'Очистить поиск', ...props }: SearchFieldProps) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <TextField
+      {...props}
+      type="search"
+      ref={input}
+      value={value}
+      onValueChange={onValueChange}
+      endAdornment={value && !props.disabled && !props.readOnly ? (
+        <IconButton aria-label={clearLabel} onClick={() => {
+          onValueChange('');
+          input.current?.focus();
+        }}>
+          <CloseIcon />
+        </IconButton>
+      ) : null}
+    />
+  );
+}

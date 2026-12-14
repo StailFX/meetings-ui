@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { PasswordField, TextArea, TextField } from '../src';
+import { SearchField, PasswordField, TextArea, TextField } from '../src';
 
 describe('TextField', () => {
   it('связывает label, hint и error', () => {
@@ -81,4 +81,22 @@ describe('TextArea', () => {
     render(<TextArea label="Т" defaultValue="x" minRows={2} />);
     expect((screen.getByLabelText('Т') as HTMLTextAreaElement).style.height).not.toBe('');
   });
+});
+
+it('offers a labelled clear action only for editable, nonempty search and restores focus', async () => {
+  function Search() {
+    const [query, setQuery] = useState('');
+    return <SearchField label="Поиск" value={query} onValueChange={setQuery} />;
+  }
+  const view = render(<Search />);
+  const field = screen.getByRole('searchbox');
+  const clear = () => screen.queryByRole('button', { name: 'Очистить поиск' });
+  expect(clear()).toBeNull();
+  await userEvent.type(field, 'Встреча');
+  await userEvent.click(clear()!);
+  expect(field).toHaveFocus();
+  expect(field).toHaveValue('');
+  expect(clear()).toBeNull();
+  view.rerender(<SearchField label="Поиск" value="Анна" onValueChange={jest.fn()} disabled />);
+  expect(clear()).toBeNull();
 });
