@@ -28,6 +28,8 @@ export interface FormFieldProps {
 
 const wrapCss = css`
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 6px;
   min-width: 0;
   font-family: ${t.font.sans};

@@ -218,6 +218,7 @@ export function FileDropzone({
         <Button
           variant="secondary"
           size="sm"
+          css={{ '@media (max-width: 900px), (pointer: coarse)': { minHeight: 44 } }}
           disabled={inactive}
           aria-describedby={joinIds(errorId, hintId)}
           onClick={() => inputRef.current?.click()}

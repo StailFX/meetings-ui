@@ -36,6 +36,8 @@ const tagCss = css`
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
   max-width: 100%;
   padding: 3px 4px 3px 10px;
   border-radius: ${t.radius.pill};
@@ -61,8 +63,10 @@ const removeCss = css`
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  @media (pointer: coarse) { width: 36px; height: 36px; }
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -92,6 +96,7 @@ const inputCss = css`
   color: ${t.color.ink};
   font: inherit;
   font-size: ${t.font.size.md};
+  @media (max-width: 900px), (pointer: coarse) { min-height: 44px; font-size: 16px; }
   &::placeholder {
     color: ${t.color.subtle};
   }
