@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-const Skeleton = require("./Skeleton-BQBZKQVU.cjs");
+const Skeleton = require("./Skeleton-NjtqT_N_.cjs");
 const jsxRuntime = require("@emotion/react/jsx-runtime");
 const react = require("@emotion/react");
 const react$1 = require("react");
@@ -11,6 +11,14 @@ function ReplicaGlobalStyles({ stableScrollbar = true }) {
     {
       styles: [
         Skeleton.reducedMotionCss,
+        react.css`
+          @media (forced-colors: none) {
+            ::selection { color: ${Skeleton.tokens.color.pineDeep}; background: ${Skeleton.tokens.color.lime}; }
+            :root { scrollbar-color: #78968a ${Skeleton.tokens.color.surfaceSoft}; }
+            :is(input, textarea) { caret-color: ${Skeleton.tokens.color.pine}; }
+            :is(button, a, [role='combobox']) { -webkit-tap-highlight-color: transparent; }
+          }
+        `,
         stableScrollbar ? react.css`
               html {
                 scrollbar-gutter: stable;
@@ -20,92 +28,19 @@ function ReplicaGlobalStyles({ stableScrollbar = true }) {
     }
   );
 }
-const useIsoLayoutEffect = typeof window !== "undefined" ? react$1.useLayoutEffect : react$1.useEffect;
-function useControllableState(value, defaultValue, onChange) {
-  const [inner, setInner] = react$1.useState(defaultValue);
-  const controlled = value !== void 0;
-  const current = controlled ? value : inner;
-  const onChangeRef = react$1.useRef(onChange);
-  onChangeRef.current = onChange;
-  const set = react$1.useCallback(
-    (next) => {
-      if (!controlled) setInner(next);
-      onChangeRef.current?.(next);
-    },
-    [controlled]
-  );
-  return [current, set];
-}
-function mergeRefs(...refs) {
-  return (node) => {
-    for (const ref of refs) {
-      if (!ref) continue;
-      if (typeof ref === "function") ref(node);
-      else ref.current = node;
-    }
-  };
-}
-function joinIds(...ids) {
-  const s = ids.filter(Boolean).join(" ");
-  return s || void 0;
-}
-function useOutsideClick(refs, handler, enabled) {
-  const handlerRef = react$1.useRef(handler);
-  handlerRef.current = handler;
-  react$1.useEffect(() => {
-    if (!enabled) return;
-    const onDown = (e) => {
-      const t = e.target;
-      if (!t) return;
-      if (refs.some((r) => r.current && r.current.contains(t))) return;
-      handlerRef.current();
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("touchstart", onDown);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("touchstart", onDown);
-    };
-  }, [enabled]);
-}
-function usePopoverPlacement(anchor, open, estimatedHeight = 320) {
-  const [placement, setPlacement] = react$1.useState("bottom");
-  useIsoLayoutEffect(() => {
-    if (!open || !anchor.current || typeof window === "undefined") return;
-    const rect = anchor.current.getBoundingClientRect();
-    const below = window.innerHeight - rect.bottom;
-    const above = rect.top;
-    setPlacement(below < estimatedHeight && above > below ? "top" : "bottom");
-  }, [open]);
-  return placement;
-}
-function useTypeahead(items, getText, isDisabled) {
-  const buffer = react$1.useRef("");
-  const timer = react$1.useRef(void 0);
-  react$1.useEffect(() => () => clearTimeout(timer.current), []);
-  return (char, fromIndex) => {
-    clearTimeout(timer.current);
-    buffer.current += char.toLowerCase();
-    timer.current = setTimeout(() => {
-      buffer.current = "";
-    }, 500);
-    const q = buffer.current;
-    const n = items.length;
-    const allSame = q.split("").every((c) => c === q[0]);
-    const search = allSame ? q[0] : q;
-    const start = allSame || q.length === 1 ? fromIndex + 1 : fromIndex;
-    for (let i = 0; i < n; i++) {
-      const idx = (start + i + n) % n;
-      const item = items[idx];
-      if (!isDisabled(item) && getText(item).toLowerCase().startsWith(search)) return idx;
-    }
-    return -1;
-  };
-}
-function isPrintableKey(e) {
-  return e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
-}
 const controlCss = react.css`
+  appearance: none;
+  min-width: 0;
+  -webkit-tap-highlight-color: transparent;
+  &[type='search']::-webkit-search-cancel-button,
+  &[type='search']::-webkit-search-decoration { appearance: none; }
+  &::-ms-reveal { display: none; }
+  @media (forced-colors: none) {
+    &:-webkit-autofill {
+      -webkit-text-fill-color: ${Skeleton.tokens.color.ink};
+      -webkit-box-shadow: 0 0 0 1000px ${Skeleton.tokens.color.surface} inset;
+    }
+  }
   box-sizing: border-box;
   width: 100%;
   min-height: ${Skeleton.tokens.control.heightMd};
@@ -117,6 +52,9 @@ const controlCss = react.css`
   font: inherit;
   font-family: ${Skeleton.tokens.font.sans};
   font-size: ${Skeleton.tokens.font.size.md};
+  @media (max-width: 900px), (pointer: coarse) {
+    &:is(input, textarea) { font-size: 16px; }
+  }
   line-height: 1.45;
   text-align: left;
   transition: ${Skeleton.transition(["border-color", "box-shadow", "background-color"], "fast")};
@@ -161,6 +99,12 @@ const popoverCss = react.css`
   border-radius: ${Skeleton.tokens.radius.md};
   box-shadow: ${Skeleton.tokens.shadow.popover};
   font-family: ${Skeleton.tokens.font.sans};
+  &[popover] {
+    position: fixed;
+    min-width: 0;
+    color: ${Skeleton.tokens.color.ink};
+    margin: 0;
+  }
   animation: replica-pop-in ${Skeleton.motion.fast} ${Skeleton.motion.easing};
 
   &[data-placement='bottom'] {
@@ -183,7 +127,8 @@ const popoverCss = react.css`
 `;
 const listboxCss = react.css`
   ${popoverCss};
-  max-height: 280px;
+  width: 100%;
+  max-height: min(280px, var(--replica-list-space, 280px));
   overflow-y: auto;
   overscroll-behavior: contain;
 `;
@@ -193,6 +138,11 @@ const optionCss = react.css`
   justify-content: space-between;
   gap: 10px;
   padding: 8px 10px;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  > svg { flex: none; }
+  @media (max-width: 900px), (pointer: coarse) { min-height: 44px; }
   border-radius: ${Skeleton.tokens.radius.xs};
   color: ${Skeleton.tokens.color.ink};
   font-size: ${Skeleton.tokens.font.size.md};
@@ -234,6 +184,8 @@ const visuallyHidden = react.css`
 `;
 const wrapCss$1 = react.css`
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 6px;
   min-width: 0;
   font-family: ${Skeleton.tokens.font.sans};
@@ -279,13 +231,13 @@ function FormField({ label, hint, error, required, hideLabel, id, className, chi
     children({
       id: controlId,
       labelId,
-      "aria-describedby": joinIds(errorId, hintId),
+      "aria-describedby": Skeleton.joinIds(errorId, hintId),
       "aria-invalid": error ? true : void 0,
       "aria-required": required ? true : void 0
     }),
     hint && !error && /* @__PURE__ */ jsxRuntime.jsx("p", { id: hintId, css: hintCss, children: hint }),
     hint && error && /* @__PURE__ */ jsxRuntime.jsx("p", { id: hintId, css: visuallyHidden, children: hint }),
-    error && /* @__PURE__ */ jsxRuntime.jsx("p", { id: errorId, css: errorCss, children: error })
+    error && /* @__PURE__ */ jsxRuntime.jsx("p", { id: errorId, "aria-live": "polite", css: errorCss, children: error })
   ] });
 }
 const pillCss = react.css`
@@ -355,40 +307,6 @@ const ActionPill = react$1.forwardRef(function ActionPill2({ tone = "pine", trai
   const { type = "button", ...btn } = rest;
   return /* @__PURE__ */ jsxRuntime.jsx("button", { ...btn, type, ref, css: [pillCss, tones[tone]], children: inner });
 });
-const wrapCss = react.css`
-  position: relative;
-  display: flex;
-  align-items: center;
-`;
-const adornCss = react.css`
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  display: inline-flex;
-  align-items: center;
-  color: ${Skeleton.tokens.color.muted};
-`;
-const TextField = react$1.forwardRef(function TextField2({ label, hint, error, required, hideLabel, id, className, type = "text", onValueChange, onChange, endAdornment, startAdornment, ...rest }, ref) {
-  return /* @__PURE__ */ jsxRuntime.jsx(FormField, { label, hint, error, required, hideLabel, id, className, children: ({ labelId: _l, ...field }) => /* @__PURE__ */ jsxRuntime.jsxs("div", { css: wrapCss, children: [
-    startAdornment && /* @__PURE__ */ jsxRuntime.jsx("span", { css: [adornCss, { left: 12 }], children: startAdornment }),
-    /* @__PURE__ */ jsxRuntime.jsx(
-      "input",
-      {
-        ...rest,
-        ...field,
-        ref,
-        type,
-        required,
-        css: [controlCss, startAdornment && { paddingLeft: 36 }, endAdornment && { paddingRight: 44 }],
-        onChange: (e) => {
-          onChange?.(e);
-          onValueChange?.(e.target.value, e);
-        }
-      }
-    ),
-    endAdornment && /* @__PURE__ */ jsxRuntime.jsx("span", { css: [adornCss, { right: 6 }], children: endAdornment })
-  ] }) });
-});
 const base = {
   width: 16,
   height: 16,
@@ -413,31 +331,90 @@ const EyeIcon = (p) => /* @__PURE__ */ jsxRuntime.jsxs("svg", { ...base, ...p, c
 ] });
 const EyeOffIcon = (p) => /* @__PURE__ */ jsxRuntime.jsx("svg", { ...base, ...p, children: /* @__PURE__ */ jsxRuntime.jsx("path", { d: "M2 2l12 12M6.6 6.6a2 2 0 002.8 2.8M4.2 4.5C2.6 5.6 1.5 8 1.5 8S4 12.5 8 12.5c1.3 0 2.4-.4 3.4-1M7 3.6c.3 0 .7-.1 1-.1 4 0 6.5 4.5 6.5 4.5s-.5 1-1.5 2", stroke: "currentColor", strokeWidth: "1.4", strokeLinecap: "round" }) });
 const UploadIcon = (p) => /* @__PURE__ */ jsxRuntime.jsx("svg", { ...base, ...p, children: /* @__PURE__ */ jsxRuntime.jsx("path", { d: "M8 11V3M4.5 6.5L8 3l3.5 3.5M3 13h10", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round", strokeLinejoin: "round" }) });
-const toggleCss = react.css`
+function ReplicaMark({ size = 40, inverted = false, className }) {
+  return /* @__PURE__ */ jsxRuntime.jsxs(
+    "svg",
+    {
+      className,
+      "aria-hidden": "true",
+      focusable: "false",
+      width: size,
+      height: size,
+      viewBox: "0 0 40 40",
+      stroke: "currentColor",
+      strokeWidth: "3.5",
+      strokeLinecap: "round",
+      css: {
+        flex: "none",
+        borderRadius: "29%",
+        color: inverted ? Skeleton.tokens.color.pine : Skeleton.tokens.color.lime,
+        background: inverted ? Skeleton.tokens.color.lime : Skeleton.tokens.color.pine,
+        "& path": { transformOrigin: "center", transition: "transform 240ms ease" },
+        "@media (hover: hover) and (prefers-reduced-motion: no-preference)": {
+          "a:hover & path:nth-of-type(odd)": { transform: "scaleY(1.5)" },
+          "a:hover & path:nth-of-type(even)": { transform: "scaleY(0.72)" }
+        }
+      },
+      children: [
+        /* @__PURE__ */ jsxRuntime.jsx("path", { d: "M9.5 15v10" }),
+        /* @__PURE__ */ jsxRuntime.jsx("path", { d: "M16.5 10v20" }),
+        /* @__PURE__ */ jsxRuntime.jsx("path", { d: "M23.5 15v10" }),
+        /* @__PURE__ */ jsxRuntime.jsx("path", { d: "M30.5 10v20" })
+      ]
+    }
+  );
+}
+const wrapCss = react.css`
+  position: relative;
+  display: flex;
+  align-items: center;
+`;
+const adornCss = react.css`
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: ${Skeleton.tokens.radius.xs};
-  background: transparent;
   color: ${Skeleton.tokens.color.muted};
-  cursor: pointer;
-  &:hover {
-    color: ${Skeleton.tokens.color.pine};
-    background: ${Skeleton.tokens.color.pineSoft};
-  }
-  &:focus-visible {
-    outline: 2px solid ${Skeleton.tokens.color.pine};
-    outline-offset: 1px;
-  }
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
 `;
+const TextField = react$1.forwardRef(function TextField2({ label, hint, error, required, hideLabel, id, className, type = "text", onValueChange, onChange, endAdornment, startAdornment, ...rest }, ref) {
+  return /* @__PURE__ */ jsxRuntime.jsx(FormField, { label, hint, error, required, hideLabel, id, className, children: ({ labelId: _l, ...field }) => /* @__PURE__ */ jsxRuntime.jsxs("div", { css: wrapCss, children: [
+    startAdornment && /* @__PURE__ */ jsxRuntime.jsx("span", { css: [adornCss, { left: 12 }], children: startAdornment }),
+    /* @__PURE__ */ jsxRuntime.jsx(
+      "input",
+      {
+        ...rest,
+        ...field,
+        ref,
+        type,
+        required,
+        css: [controlCss, startAdornment && { paddingLeft: 36 }, endAdornment && { paddingRight: 54 }],
+        onChange: (e) => {
+          onChange?.(e);
+          onValueChange?.(e.target.value, e);
+        }
+      }
+    ),
+    endAdornment && /* @__PURE__ */ jsxRuntime.jsx("span", { css: [adornCss, { right: 6 }], children: endAdornment })
+  ] }) });
+});
+function SearchField({ value, onValueChange, clearLabel = "Очистить поиск", ...props }) {
+  const input = react$1.useRef(null);
+  return /* @__PURE__ */ jsxRuntime.jsx(
+    TextField,
+    {
+      ...props,
+      type: "search",
+      ref: input,
+      value,
+      onValueChange,
+      endAdornment: value && !props.disabled && !props.readOnly ? /* @__PURE__ */ jsxRuntime.jsx(Skeleton.IconButton, { "aria-label": clearLabel, onClick: () => {
+        onValueChange("");
+        input.current?.focus();
+      }, children: /* @__PURE__ */ jsxRuntime.jsx(CloseIcon, {}) }) : null
+    }
+  );
+}
 const PasswordField = react$1.forwardRef(function PasswordField2({ toggleLabels = { show: "Показать пароль", hide: "Скрыть пароль" }, autoComplete = "current-password", disabled, ...rest }, ref) {
   const [visible, setVisible] = react$1.useState(false);
   return /* @__PURE__ */ jsxRuntime.jsx(
@@ -451,12 +428,11 @@ const PasswordField = react$1.forwardRef(function PasswordField2({ toggleLabels 
       spellCheck: false,
       autoCapitalize: "off",
       endAdornment: /* @__PURE__ */ jsxRuntime.jsx(
-        "button",
+        Skeleton.IconButton,
         {
-          type: "button",
-          css: toggleCss,
           "aria-label": visible ? toggleLabels.hide : toggleLabels.show,
           "aria-pressed": visible,
+          onMouseDown: (event) => event.preventDefault(),
           disabled,
           onClick: () => setVisible((v) => !v),
           children: visible ? /* @__PURE__ */ jsxRuntime.jsx(EyeOffIcon, {}) : /* @__PURE__ */ jsxRuntime.jsx(EyeIcon, {})
@@ -467,7 +443,7 @@ const PasswordField = react$1.forwardRef(function PasswordField2({ toggleLabels 
 });
 const areaCss = react.css`
   display: block;
-  resize: vertical;
+  resize: none;
   overflow-y: auto;
 `;
 const TextArea = react$1.forwardRef(function TextArea2({ label, hint, error, required, hideLabel, id, className, autosize = true, minRows = 3, maxRows = 14, onValueChange, onChange, value, ...rest }, ref) {
@@ -486,7 +462,7 @@ const TextArea = react$1.forwardRef(function TextArea2({ label, hint, error, req
     el.style.height = `${next}px`;
     el.style.overflowY = el.scrollHeight + border > max ? "auto" : "hidden";
   }, [autosize, minRows, maxRows]);
-  useIsoLayoutEffect(() => {
+  Skeleton.useIsoLayoutEffect(() => {
     resize();
   }, [value, resize]);
   return /* @__PURE__ */ jsxRuntime.jsx(FormField, { label, hint, error, required, hideLabel, id, className, children: ({ labelId: _l, ...field }) => /* @__PURE__ */ jsxRuntime.jsx(
@@ -496,9 +472,9 @@ const TextArea = react$1.forwardRef(function TextArea2({ label, hint, error, req
       ...rest,
       ...field,
       value,
-      ref: mergeRefs(ref, inner),
+      ref: Skeleton.mergeRefs(ref, inner),
       required,
-      css: [controlCss, areaCss, autosize && { resize: "none" }],
+      css: [controlCss, areaCss],
       onChange: (e) => {
         onChange?.(e);
         onValueChange?.(e.target.value, e);
@@ -545,20 +521,24 @@ function Select({
   className,
   "aria-label": ariaLabel
 }) {
-  const [selected, setSelected] = useControllableState(value, defaultValue, (v) => {
+  const [selected, setSelected] = Skeleton.useControllableState(value, defaultValue, (v) => {
     if (v !== null) onChange?.(v);
   });
-  const [open, setOpen] = react$1.useState(false);
-  const [active, setActive] = react$1.useState(-1);
   const rootRef = react$1.useRef(null);
   const triggerRef = react$1.useRef(null);
+  const isDisabled = Skeleton.useFieldsetDisabled(rootRef, disabled);
+  const [open, setOpen] = react$1.useState(false);
+  react$1.useEffect(() => {
+    if (isDisabled) setOpen(false);
+  }, [isDisabled]);
+  const [active, setActive] = react$1.useState(-1);
   const listId = `${react$1.useId()}-listbox`;
-  const placement = usePopoverPlacement(triggerRef, open, 290);
-  const typeahead = useTypeahead(options, (o) => o.label, (o) => Boolean(o.disabled));
+  const placement = Skeleton.usePopoverPlacement(triggerRef, open, 290);
+  const typeahead = Skeleton.useTypeahead(options, (o) => o.label, (o) => Boolean(o.disabled));
   const selectedIndex = options.findIndex((o) => o.value === selected);
   const selectedOption = selectedIndex >= 0 ? options[selectedIndex] : void 0;
   const optionId = (i) => `${listId}-opt-${i}`;
-  useOutsideClick([rootRef], () => setOpen(false), open);
+  Skeleton.useOutsideClick([rootRef], () => setOpen(false), open);
   const scrollTo = (i) => {
     if (i < 0) return;
     requestAnimationFrame(() => document.getElementById(optionId(i))?.scrollIntoView?.({ block: "nearest" }));
@@ -574,19 +554,19 @@ function Select({
   const first = () => enabledIndex(0, 1);
   const last = () => enabledIndex(options.length - 1, -1);
   const openList = (at) => {
-    if (disabled) return;
+    if (isDisabled) return;
     setOpen(true);
     const i = at ?? (selectedIndex >= 0 ? selectedIndex : first());
     move(i);
   };
   const commit = (i) => {
     const o = options[i];
-    if (!o || o.disabled) return;
+    if (isDisabled || !o || o.disabled) return;
     setSelected(o.value);
   };
   const close = () => setOpen(false);
   const onKeyDown = (e) => {
-    if (disabled) return;
+    if (isDisabled) return;
     const k = e.key;
     if (!open) {
       if (["ArrowDown", "ArrowUp", "Enter", " "].includes(k)) {
@@ -599,7 +579,7 @@ function Select({
       } else if (k === "End") {
         e.preventDefault();
         openList(last());
-      } else if (isPrintableKey(e)) {
+      } else if (Skeleton.isPrintableKey(e)) {
         e.preventDefault();
         const i = typeahead(e.key, selectedIndex);
         openList(i >= 0 ? i : void 0);
@@ -656,11 +636,10 @@ function Select({
         close();
         break;
       case "Tab":
-        commit(active);
         close();
         break;
       default:
-        if (isPrintableKey(e)) {
+        if (Skeleton.isPrintableKey(e)) {
           e.preventDefault();
           const i = typeahead(e.key, active);
           if (i >= 0) move(i);
@@ -674,13 +653,13 @@ function Select({
         ...field,
         ref: triggerRef,
         role: "combobox",
-        tabIndex: disabled ? -1 : 0,
+        tabIndex: isDisabled ? -1 : 0,
         "aria-controls": listId,
         "aria-expanded": open,
         "aria-haspopup": "listbox",
         "aria-labelledby": label != null ? labelId : void 0,
         "aria-label": label == null ? ariaLabel : void 0,
-        "aria-disabled": disabled || void 0,
+        "aria-disabled": isDisabled || void 0,
         "aria-activedescendant": open && active >= 0 ? optionId(active) : void 0,
         css: [controlCss, triggerCss$1, size === "sm" && { minHeight: Skeleton.tokens.control.heightSm, padding: "5px 10px" }],
         onClick: () => open ? close() : openList(),
@@ -689,7 +668,7 @@ function Select({
           if (!rootRef.current?.contains(e.relatedTarget)) close();
         },
         children: [
-          /* @__PURE__ */ jsxRuntime.jsx("span", { id: `${field.id}-value`, css: [!selectedOption && placeholderCss, { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }], children: selectedOption ? selectedOption.label : placeholder }),
+          /* @__PURE__ */ jsxRuntime.jsx("span", { id: `${field.id}-value`, css: [!selectedOption && placeholderCss, { minWidth: 0, overflowWrap: "anywhere", whiteSpace: "normal" }], children: selectedOption ? selectedOption.label : placeholder }),
           /* @__PURE__ */ jsxRuntime.jsx(ChevronDown, { css: chevronCss })
         ]
       }
@@ -742,7 +721,7 @@ function Combobox({
   defaultValue = null,
   onChange,
   placeholder = "Начните вводить",
-  disabled,
+  disabled: disabledProp,
   name,
   emptyText = "Ничего не найдено",
   filter = defaultComboboxFilter,
@@ -756,7 +735,7 @@ function Combobox({
   className,
   "aria-label": ariaLabel
 }) {
-  const [selected, setSelected] = useControllableState(value, defaultValue, (v) => {
+  const [selected, setSelected] = Skeleton.useControllableState(value, defaultValue, (v) => {
     if (v !== null) onChange?.(v);
   });
   const selectedOption = options.find((o) => o.value === selected);
@@ -766,11 +745,28 @@ function Combobox({
   const [active, setActive] = react$1.useState(-1);
   const rootRef = react$1.useRef(null);
   const inputRef = react$1.useRef(null);
+  const disabled = Skeleton.useFieldsetDisabled(rootRef, disabledProp);
   const listId = `${react$1.useId()}-listbox`;
-  const placement = usePopoverPlacement(inputRef, open, 290);
+  const placement = Skeleton.usePopoverPlacement(inputRef, open, 290);
+  const prevValueRef = react$1.useRef(value);
   react$1.useEffect(() => {
+    if (value !== void 0 && value !== prevValueRef.current) {
+      prevValueRef.current = value;
+      setDirty(false);
+      setQuery(selectedOption?.label ?? "");
+      return;
+    }
+    prevValueRef.current = value;
     if (!dirty) setQuery(selectedOption?.label ?? "");
-  }, [selectedOption?.label]);
+  }, [value, selectedOption?.label]);
+  react$1.useEffect(() => {
+    if (disabled && open) {
+      setOpen(false);
+      setActive(-1);
+      setDirty(false);
+      setQuery(selectedOption?.label ?? "");
+    }
+  }, [disabled, open, selectedOption?.label]);
   const results = react$1.useMemo(
     () => (dirty ? options.filter((o) => filter(o, query)) : options).slice(0, maxResults),
     [options, filter, query, dirty, maxResults]
@@ -784,7 +780,7 @@ function Combobox({
     setOpen(false);
     setActive(-1);
   };
-  useOutsideClick(
+  Skeleton.useOutsideClick(
     [rootRef],
     () => {
       close();
@@ -805,14 +801,15 @@ function Combobox({
     }
     return -1;
   };
-  const openList = () => {
+  const openList = (fallback) => {
     if (disabled) return;
     setOpen(true);
-    const idx = results.findIndex((o) => o.value === selected);
-    if (idx >= 0) move(idx);
+    const idx = results.findIndex((o) => o.value === selected && !o.disabled);
+    const target = idx >= 0 ? idx : fallback;
+    if (target != null && target >= 0) move(target);
   };
   const commit = (o) => {
-    if (!o || o.disabled) return;
+    if (disabled || !o || o.disabled) return;
     setSelected(o.value);
     setDirty(false);
     setQuery(o.label);
@@ -823,20 +820,24 @@ function Combobox({
       case "ArrowDown":
         e.preventDefault();
         if (!open) {
-          openList();
-          if (e.altKey) return;
+          openList(e.altKey ? void 0 : step(-1, 1));
+          return;
         }
-        move(step(open ? active : -1, 1));
+        move(step(active, 1));
         break;
       case "ArrowUp":
         e.preventDefault();
-        if (!open) openList();
+        if (!open) {
+          openList(step(results.length, -1));
+          return;
+        }
         move(step(active < 0 ? results.length : active, -1));
         break;
       case "Enter":
-        if (open && active >= 0) {
+        if (open) {
           e.preventDefault();
-          commit(results[active]);
+          const targetIndex = active >= 0 ? active : dirty ? step(-1, 1) : -1;
+          if (targetIndex >= 0) commit(results[targetIndex]);
         }
         break;
       case "Escape":
@@ -855,7 +856,7 @@ function Combobox({
         break;
     }
   };
-  return /* @__PURE__ */ jsxRuntime.jsx(FormField, { label, hint, error, required, hideLabel, id, className, children: ({ labelId: _l, ...field }) => /* @__PURE__ */ jsxRuntime.jsxs("div", { ref: rootRef, css: { position: "relative" }, children: [
+  return /* @__PURE__ */ jsxRuntime.jsx(FormField, { label, hint, error, required, hideLabel, id, className, children: ({ labelId, ...field }) => /* @__PURE__ */ jsxRuntime.jsxs("div", { ref: rootRef, css: { position: "relative" }, children: [
     /* @__PURE__ */ jsxRuntime.jsx(
       "input",
       {
@@ -898,28 +899,38 @@ function Combobox({
       }
     ),
     open && /* @__PURE__ */ jsxRuntime.jsxs("div", { "data-placement": placement, css: [listboxCss, { padding: 0 }], children: [
-      /* @__PURE__ */ jsxRuntime.jsx("ul", { role: "listbox", id: listId, "aria-label": typeof label === "string" ? label : ariaLabel, css: { listStyle: "none", margin: 0, padding: 6 }, children: results.map((o, i) => /* @__PURE__ */ jsxRuntime.jsxs(
-        "li",
+      /* @__PURE__ */ jsxRuntime.jsx(
+        "ul",
         {
-          id: optionId(i),
-          role: "option",
-          "aria-selected": o.value === selected,
-          "aria-disabled": o.disabled || void 0,
-          "data-active": i === active,
-          css: optionCss,
-          onMouseDown: (e) => e.preventDefault(),
-          onMouseMove: () => !o.disabled && active !== i && setActive(i),
-          onClick: () => commit(o),
-          children: [
-            /* @__PURE__ */ jsxRuntime.jsxs("span", { children: [
-              o.label,
-              o.description && /* @__PURE__ */ jsxRuntime.jsx("span", { css: { display: "block", color: Skeleton.tokens.color.muted, fontSize: Skeleton.tokens.font.size.xs, fontWeight: 400 }, children: o.description })
-            ] }),
-            o.value === selected && /* @__PURE__ */ jsxRuntime.jsx(CheckIcon, {})
-          ]
-        },
-        o.value
-      )) }),
+          role: "listbox",
+          id: listId,
+          "aria-labelledby": label != null ? labelId : void 0,
+          "aria-label": label == null ? ariaLabel : void 0,
+          css: { listStyle: "none", margin: 0, padding: 6 },
+          children: results.map((o, i) => /* @__PURE__ */ jsxRuntime.jsxs(
+            "li",
+            {
+              id: optionId(i),
+              role: "option",
+              "aria-selected": o.value === selected,
+              "aria-disabled": o.disabled || void 0,
+              "data-active": i === active,
+              css: optionCss,
+              onMouseDown: (e) => e.preventDefault(),
+              onMouseMove: () => !o.disabled && active !== i && setActive(i),
+              onClick: () => commit(o),
+              children: [
+                /* @__PURE__ */ jsxRuntime.jsxs("span", { children: [
+                  o.label,
+                  o.description && /* @__PURE__ */ jsxRuntime.jsx("span", { css: { display: "block", color: Skeleton.tokens.color.muted, fontSize: Skeleton.tokens.font.size.xs, fontWeight: 400 }, children: o.description })
+                ] }),
+                o.value === selected && /* @__PURE__ */ jsxRuntime.jsx(CheckIcon, {})
+              ]
+            },
+            o.value
+          ))
+        }
+      ),
       results.length === 0 && /* @__PURE__ */ jsxRuntime.jsx("div", { role: "status", css: emptyCss, children: emptyText })
     ] }),
     name && /* @__PURE__ */ jsxRuntime.jsx("input", { type: "hidden", name, value: selected ?? "" })
@@ -1011,7 +1022,19 @@ const triggerCss = react.css`
 `;
 const dialogCss = react.css`
   ${popoverCss};
-  width: 296px;
+  width: min(296px, calc(100vw - 24px));
+  @media (max-width: 900px), (max-height: 740px) {
+    &&& {
+      position: fixed;
+      inset: calc(50dvh + var(--replica-sticky-height, 0px) / 2) auto auto 50%;
+      translate: -50% -50%;
+      width: min(328px, calc(100vw - 24px));
+      max-height: calc(100dvh - var(--replica-sticky-height, 0px) - 24px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      box-shadow: ${Skeleton.tokens.shadow.popover}, 0 0 0 100vmax rgba(13, 50, 43, 0.16);
+    }
+  }
   min-width: 0;
   padding: 12px;
 `;
@@ -1034,6 +1057,7 @@ const navBtnCss = react.css`
   justify-content: center;
   width: 32px;
   height: 32px;
+  @media (pointer: coarse) { width: 44px; height: 44px; }
   padding: 0;
   border: 1px solid transparent;
   border-radius: ${Skeleton.tokens.radius.xs};
@@ -1151,7 +1175,7 @@ function DatePicker({
   max,
   isDateDisabled,
   placeholder = "Выберите дату",
-  disabled,
+  disabled: disabledProp,
   name,
   today: todayIso,
   todayLabel = "Сегодня",
@@ -1163,9 +1187,10 @@ function DatePicker({
   required,
   hideLabel,
   id,
-  className
+  className,
+  "aria-label": ariaLabel
 }) {
-  const [selectedIso, setSelectedIso] = useControllableState(value, defaultValue, onChange);
+  const [selectedIso, setSelectedIso] = Skeleton.useControllableState(value, defaultValue, onChange);
   const selected = parseIsoDate(selectedIso);
   const today = parseIsoDate(todayIso) ?? todayYmd();
   const minY = parseIsoDate(min);
@@ -1174,13 +1199,14 @@ function DatePicker({
   const [focused, setFocused] = react$1.useState(selected ?? today);
   const rootRef = react$1.useRef(null);
   const triggerRef = react$1.useRef(null);
+  const disabled = Skeleton.useFieldsetDisabled(rootRef, disabledProp);
   const dialogRef = react$1.useRef(null);
   const gridRef = react$1.useRef(null);
   const focusGrid = react$1.useRef(false);
   const uid = react$1.useId();
   const headingId = `${uid}-heading`;
   const dialogId = `${uid}-dialog`;
-  const placement = usePopoverPlacement(triggerRef, open, 380);
+  const placement = Skeleton.usePopoverPlacement(triggerRef, open, 380);
   const isDisabled = (v) => minY != null && compareYmd(v, minY) < 0 || maxY != null && compareYmd(v, maxY) > 0 || Boolean(isDateDisabled?.(toIsoDate(v)));
   const clamp = (v) => {
     if (minY && compareYmd(v, minY) < 0) return minY;
@@ -1191,8 +1217,13 @@ function DatePicker({
     setOpen(false);
     if (restoreFocus) triggerRef.current?.focus();
   };
-  useOutsideClick([rootRef], () => close(false), open);
+  Skeleton.useOutsideClick([rootRef], () => close(false), open);
   react$1.useEffect(() => {
+    if (disabled && open) {
+      focusGrid.current = false;
+      setOpen(false);
+      return;
+    }
     if (!open || !focusGrid.current) return;
     focusGrid.current = false;
     const cell = gridRef.current?.querySelector('[tabindex="0"]');
@@ -1209,7 +1240,7 @@ function DatePicker({
     focusGrid.current = true;
   };
   const choose = (v) => {
-    if (isDisabled(v)) return;
+    if (disabled || isDisabled(v)) return;
     setSelectedIso(toIsoDate(v));
     close();
   };
@@ -1249,7 +1280,7 @@ function DatePicker({
         return;
     }
     e.preventDefault();
-    moveFocus(next);
+    moveFocus(clamp(next));
   };
   const onDialogKey = (e) => {
     if (e.key === "Escape") {
@@ -1299,6 +1330,7 @@ function DatePicker({
         "aria-expanded": open,
         "aria-controls": open ? dialogId : void 0,
         "aria-labelledby": label != null ? `${labelId} ${field.id}-value` : void 0,
+        "aria-label": label == null ? ariaLabel : void 0,
         disabled,
         css: [controlCss, triggerCss],
         onClick: () => open ? close() : openDialog(),
@@ -1377,6 +1409,7 @@ function DatePicker({
                   "aria-current": isToday ? "date" : void 0,
                   "aria-label": `${formatRuDate(c)}, ${RU_WEEKDAYS[i]}`,
                   onClick: () => {
+                    if (dis) return;
                     setFocused(c);
                     choose(c);
                   },
@@ -1477,13 +1510,15 @@ function Checkbox({
   "aria-describedby": describedBy,
   "aria-invalid": invalid
 }) {
-  const [state, setState] = useControllableState(checked, defaultChecked);
+  const [state, setState] = Skeleton.useControllableState(checked, defaultChecked);
+  const rootRef = react$1.useRef(null);
+  const isDisabled = Skeleton.useFieldsetDisabled(rootRef, disabled);
   const auto = react$1.useId();
   const boxId = id ?? `rc-${auto}`;
   const labelId = `${boxId}-label`;
   const descId = description ? `${boxId}-desc` : void 0;
   const toggle = () => {
-    if (disabled) return;
+    if (isDisabled) return;
     const next = state !== true;
     setState(next);
     onChange?.(next);
@@ -1497,15 +1532,15 @@ function Checkbox({
       toggle();
     }
   };
-  return /* @__PURE__ */ jsxRuntime.jsxs("span", { css: rowCss$1, className, "data-disabled": disabled || void 0, onClick: toggle, children: [
+  return /* @__PURE__ */ jsxRuntime.jsxs("span", { ref: rootRef, css: rowCss$1, className, "data-disabled": isDisabled || void 0, onClick: toggle, children: [
     /* @__PURE__ */ jsxRuntime.jsx(
       "span",
       {
         id: boxId,
         role: "checkbox",
-        tabIndex: disabled ? -1 : 0,
+        tabIndex: isDisabled ? -1 : 0,
         "aria-checked": state,
-        "aria-disabled": disabled || void 0,
+        "aria-disabled": isDisabled || void 0,
         "aria-labelledby": labelId,
         "aria-describedby": [descId, describedBy].filter(Boolean).join(" ") || void 0,
         "aria-invalid": invalid || void 0,
@@ -1597,7 +1632,9 @@ function Switch({
   className,
   size = "md"
 }) {
-  const [on, setOn] = useControllableState(checked, defaultChecked, onChange);
+  const [on, setOn] = Skeleton.useControllableState(checked, defaultChecked, onChange);
+  const rootRef = react$1.useRef(null);
+  const isDisabled = Skeleton.useFieldsetDisabled(rootRef, disabled);
   const auto = react$1.useId();
   const switchId = id ?? `rs-${auto}`;
   const labelId = `${switchId}-label`;
@@ -1613,7 +1650,7 @@ function Switch({
           transform: translateX(12px);
         }
       ` : null;
-  return /* @__PURE__ */ jsxRuntime.jsxs("span", { css: rowCss, className, "data-disabled": disabled || void 0, children: [
+  return /* @__PURE__ */ jsxRuntime.jsxs("span", { ref: rootRef, css: rowCss, className, "data-disabled": isDisabled || void 0, children: [
     /* @__PURE__ */ jsxRuntime.jsx(
       "button",
       {
@@ -1623,12 +1660,12 @@ function Switch({
         "aria-checked": on,
         "aria-labelledby": labelId,
         "aria-describedby": descId,
-        disabled,
+        disabled: isDisabled,
         css: [trackCss$1, small],
-        onClick: () => setOn(!on)
+        onClick: () => !isDisabled && setOn(!on)
       }
     ),
-    /* @__PURE__ */ jsxRuntime.jsxs("span", { onClick: () => !disabled && setOn(!on), children: [
+    /* @__PURE__ */ jsxRuntime.jsxs("span", { onClick: () => !isDisabled && setOn(!on), children: [
       /* @__PURE__ */ jsxRuntime.jsx("span", { id: labelId, children: label }),
       description && /* @__PURE__ */ jsxRuntime.jsx("span", { id: descId, css: descCss, children: description })
     ] }),
@@ -1648,6 +1685,8 @@ const tagCss = react.css`
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
   max-width: 100%;
   padding: 3px 4px 3px 10px;
   border-radius: ${Skeleton.tokens.radius.pill};
@@ -1673,8 +1712,10 @@ const removeCss = react.css`
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  @media (pointer: coarse) { width: 36px; height: 36px; }
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -1704,6 +1745,7 @@ const inputCss = react.css`
   color: ${Skeleton.tokens.color.ink};
   font: inherit;
   font-size: ${Skeleton.tokens.font.size.md};
+  @media (max-width: 900px), (pointer: coarse) { min-height: 44px; font-size: 16px; }
   &::placeholder {
     color: ${Skeleton.tokens.color.subtle};
   }
@@ -1727,12 +1769,15 @@ function TagInput({
   id,
   className
 }) {
-  const [tags, setTags] = useControllableState(value, defaultValue, onChange);
+  const [tags, setTags] = Skeleton.useControllableState(value, defaultValue, onChange);
   const [draft, setDraft] = react$1.useState("");
   const [localError, setLocalError] = react$1.useState(null);
   const [focused, setFocused] = react$1.useState(false);
+  const rootRef = react$1.useRef(null);
   const inputRef = react$1.useRef(null);
+  const isDisabled = Skeleton.useFieldsetDisabled(rootRef, disabled);
   const add = (raw) => {
+    if (isDisabled) return null;
     let next = [...tags];
     let err = null;
     for (const r of raw) {
@@ -1755,10 +1800,12 @@ function TagInput({
     return err;
   };
   const removeAt = (i) => {
+    if (isDisabled) return;
     setTags(tags.filter((_, k) => k !== i));
     inputRef.current?.focus();
   };
   const onKeyDown = (e) => {
+    if (isDisabled) return;
     if (e.key === "Enter" || e.key === ",") {
       if (!draft.trim()) {
         if (e.key === ",") e.preventDefault();
@@ -1782,11 +1829,12 @@ function TagInput({
   return /* @__PURE__ */ jsxRuntime.jsx(FormField, { label, hint, error: shownError, required, hideLabel, id, className, children: ({ labelId: _l, ...field }) => /* @__PURE__ */ jsxRuntime.jsxs(
     "div",
     {
+      ref: rootRef,
       css: [controlCss, boxCss],
       "data-focus-within": focused,
-      "aria-disabled": disabled || void 0,
+      "aria-disabled": isDisabled || void 0,
       "aria-invalid": field["aria-invalid"],
-      onClick: () => inputRef.current?.focus(),
+      onClick: () => !isDisabled && inputRef.current?.focus(),
       children: [
         tags.length > 0 && /* @__PURE__ */ jsxRuntime.jsx("ul", { "aria-label": "Добавлено", css: { display: "contents", listStyle: "none", margin: 0, padding: 0 }, children: tags.map((tag, i) => /* @__PURE__ */ jsxRuntime.jsxs("li", { css: tagCss, children: [
           /* @__PURE__ */ jsxRuntime.jsx("span", { children: tag }),
@@ -1796,7 +1844,7 @@ function TagInput({
               type: "button",
               css: removeCss,
               "aria-label": removeLabel(tag),
-              disabled,
+              disabled: isDisabled,
               onClick: (e) => {
                 e.stopPropagation();
                 removeAt(i);
@@ -1813,7 +1861,7 @@ function TagInput({
             type: "text",
             css: inputCss,
             value: draft,
-            disabled,
+            disabled: isDisabled,
             placeholder: tags.length ? "" : placeholder,
             enterKeyHint: "enter",
             onChange: (e) => {
@@ -2041,7 +2089,7 @@ function Disclosure({
   className,
   variant = "card"
 }) {
-  const [isOpen, setOpen] = useControllableState(open, defaultOpen, onOpenChange);
+  const [isOpen, setOpen] = Skeleton.useControllableState(open, defaultOpen, onOpenChange);
   const uid = react$1.useId();
   const panelId = `${uid}-panel`;
   const panelRef = react$1.useRef(null);
@@ -2154,14 +2202,16 @@ function Tabs({
   keepMounted = false
 }) {
   const firstEnabled = items.find((i) => !i.disabled)?.value;
-  const [current, setCurrent] = useControllableState(value, defaultValue ?? firstEnabled, (v) => {
+  const [current, setCurrent] = Skeleton.useControllableState(value, defaultValue ?? firstEnabled, (v) => {
     if (v !== void 0) onChange?.(v);
   });
   const uid = react$1.useId();
   const refs = react$1.useRef([]);
   const tabId = (i) => `${uid}-tab-${i}`;
   const panelId = (i) => `${uid}-panel-${i}`;
+  const tabbableValue = items.some((i) => i.value === current && !i.disabled) ? current : firstEnabled;
   const focusAt = (i) => {
+    if (!items[i] || items[i].disabled) return;
     refs.current[i]?.focus();
     if (activation === "automatic") setCurrent(items[i].value);
   };
@@ -2198,7 +2248,7 @@ function Tabs({
           role: "tab",
           "aria-selected": selected,
           "aria-controls": panelId(i),
-          tabIndex: selected ? 0 : -1,
+          tabIndex: !item.disabled && item.value === tabbableValue ? 0 : -1,
           disabled: item.disabled,
           css: tabCss,
           onClick: () => setCurrent(item.value),
@@ -2237,7 +2287,11 @@ const panelCss = react.css`
   flex-direction: column;
   box-sizing: border-box;
   width: 100%;
+  min-width: 0;
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-wrap: anywhere;
+  @media (max-height: 480px) { && { overflow-y: auto; display: block; } }
   overflow: hidden;
   border-radius: ${Skeleton.tokens.radius.xl};
   background: ${Skeleton.tokens.color.surface};
@@ -2275,30 +2329,14 @@ const footCss = react.css`
   gap: 8px;
   padding: 14px 22px 18px;
   border-top: 1px solid ${Skeleton.tokens.color.line};
+  @media (max-width: 480px) {
+    > button { flex: 1 1 100%; min-width: 0; white-space: normal; }
+  }
 `;
 const closeCss = react.css`
   position: absolute;
-  top: 14px;
-  right: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: ${Skeleton.tokens.radius.sm};
-  background: transparent;
-  color: ${Skeleton.tokens.color.muted};
-  cursor: pointer;
-  &:hover {
-    background: ${Skeleton.tokens.color.pineSoft};
-    color: ${Skeleton.tokens.color.pine};
-  }
-  &:focus-visible {
-    outline: 2px solid ${Skeleton.tokens.color.pine};
-    outline-offset: 1px;
-  }
+  top: 8px;
+  right: 8px;
 `;
 function Dialog({
   open,
@@ -2328,10 +2366,12 @@ function Dialog({
     const { body } = document;
     const prevOverflow = body.style.overflow;
     const prevPadding = body.style.paddingRight;
-    const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+    const widthBeforeLock = document.documentElement.clientWidth;
     body.style.overflow = "hidden";
-    if (scrollbar > 0) body.style.paddingRight = `${scrollbar}px`;
+    const delta = document.documentElement.clientWidth - widthBeforeLock;
+    if (delta > 0) body.style.paddingRight = `${parseFloat(getComputedStyle(body).paddingRight || "0") + delta}px`;
     const onKey = (e) => {
+      if (e.defaultPrevented) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         onCloseRef.current();
@@ -2358,9 +2398,9 @@ function Dialog({
         first.focus();
       }
     };
-    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("keydown", onKey);
       body.style.overflow = prevOverflow;
       body.style.paddingRight = prevPadding;
       if (previous && typeof previous.focus === "function") previous.focus();
@@ -2391,7 +2431,7 @@ function Dialog({
                 /* @__PURE__ */ jsxRuntime.jsx("h2", { id: titleId, children: title }),
                 description && /* @__PURE__ */ jsxRuntime.jsx("p", { id: descId, children: description })
               ] }),
-              /* @__PURE__ */ jsxRuntime.jsx("button", { type: "button", css: closeCss, "aria-label": closeLabel, onClick: onClose, children: /* @__PURE__ */ jsxRuntime.jsx(CloseIcon, {}) }),
+              /* @__PURE__ */ jsxRuntime.jsx(Skeleton.IconButton, { css: closeCss, "aria-label": closeLabel, onClick: onClose, children: /* @__PURE__ */ jsxRuntime.jsx(CloseIcon, {}) }),
               children != null && /* @__PURE__ */ jsxRuntime.jsx("div", { css: bodyCss, "data-dialog-body": "", children }),
               footer && /* @__PURE__ */ jsxRuntime.jsx("div", { css: footCss, children: footer })
             ]
@@ -2400,6 +2440,19 @@ function Dialog({
       }
     ),
     document.body
+  );
+}
+function ConfirmDialog({ confirmLabel, cancelLabel = "Отмена", onConfirm, disabled, ...props }) {
+  return /* @__PURE__ */ jsxRuntime.jsx(
+    Dialog,
+    {
+      ...props,
+      role: "alertdialog",
+      footer: /* @__PURE__ */ jsxRuntime.jsxs(jsxRuntime.Fragment, { children: [
+        /* @__PURE__ */ jsxRuntime.jsx(Skeleton.Button, { "data-autofocus": true, variant: "secondary", onClick: props.onClose, children: cancelLabel }),
+        /* @__PURE__ */ jsxRuntime.jsx(Skeleton.Button, { variant: "danger", disabled, onClick: onConfirm, children: confirmLabel })
+      ] })
+    }
   );
 }
 const ToastContext = react$1.createContext(null);
@@ -2665,11 +2718,12 @@ function FileDropzone({
 }) {
   const auto = react$1.useId();
   const baseId = id ?? `rdz-${auto}`;
+  const rootRef = react$1.useRef(null);
   const inputRef = react$1.useRef(null);
   const [dragging, setDragging] = react$1.useState(false);
   const depth = react$1.useRef(0);
   const busy = typeof progress === "number";
-  const inactive = disabled || busy;
+  const inactive = Skeleton.useFieldsetDisabled(rootRef, disabled) || busy;
   const autoHint = [
     accept ? `Форматы: ${accept.split(",").map((s) => s.trim()).join(", ")}` : null,
     maxSize ? `до ${formatBytes(maxSize)}` : null
@@ -2713,7 +2767,7 @@ function FileDropzone({
     setDragging(false);
     handle(e.dataTransfer?.files ?? null);
   };
-  return /* @__PURE__ */ jsxRuntime.jsxs("div", { className, css: { display: "grid", gap: 6 }, children: [
+  return /* @__PURE__ */ jsxRuntime.jsxs("div", { ref: rootRef, className, css: { display: "grid", gap: 6 }, children: [
     /* @__PURE__ */ jsxRuntime.jsxs(
       "div",
       {
@@ -2739,8 +2793,9 @@ function FileDropzone({
             {
               variant: "secondary",
               size: "sm",
+              css: { "@media (max-width: 900px), (pointer: coarse)": { minHeight: 44 } },
               disabled: inactive,
-              "aria-describedby": joinIds(errorId, hintId),
+              "aria-describedby": Skeleton.joinIds(errorId, hintId),
               onClick: () => inputRef.current?.click(),
               children: buttonLabel
             }
@@ -2838,8 +2893,10 @@ function getLocalTimeZone() {
   }
 }
 exports.Button = Skeleton.Button;
+exports.ButtonBase = Skeleton.ButtonBase;
 exports.EmptyState = Skeleton.EmptyState;
 exports.ErrorState = Skeleton.ErrorState;
+exports.IconButton = Skeleton.IconButton;
 exports.Skeleton = Skeleton.Skeleton;
 exports.Spinner = Skeleton.Spinner;
 exports.focusRing = Skeleton.focusRing;
@@ -2847,9 +2904,11 @@ exports.motion = Skeleton.motion;
 exports.reducedMotionCss = Skeleton.reducedMotionCss;
 exports.tokens = Skeleton.tokens;
 exports.transition = Skeleton.transition;
+exports.useControllableState = Skeleton.useControllableState;
 exports.ActionPill = ActionPill;
 exports.Checkbox = Checkbox;
 exports.Combobox = Combobox;
+exports.ConfirmDialog = ConfirmDialog;
 exports.DatePicker = DatePicker;
 exports.Dialog = Dialog;
 exports.Disclosure = Disclosure;
@@ -2859,6 +2918,8 @@ exports.Meter = Meter;
 exports.PasswordField = PasswordField;
 exports.ProgressBar = ProgressBar;
 exports.ReplicaGlobalStyles = ReplicaGlobalStyles;
+exports.ReplicaMark = ReplicaMark;
+exports.SearchField = SearchField;
 exports.Select = Select;
 exports.Switch = Switch;
 exports.Tabs = Tabs;
@@ -2877,6 +2938,5 @@ exports.parseIsoDate = parseIsoDate;
 exports.timeZoneOffsetMinutes = timeZoneOffsetMinutes;
 exports.toIsoDate = toIsoDate;
 exports.toneForPercent = toneForPercent;
-exports.useControllableState = useControllableState;
 exports.useToast = useToast;
 //# sourceMappingURL=index.cjs.map

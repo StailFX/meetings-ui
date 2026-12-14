@@ -16,3 +16,10 @@ export declare function isPrintableKey(e: {
     metaKey: boolean;
     altKey: boolean;
 }): boolean;
+/**
+ * Проверка наследования `disabled` от предка `<fieldset disabled>` по HTML Living Standard:
+ * элементы внутри первого прямого `<legend>` отключённого fieldset не блокируются.
+ */
+export declare function isDisabledByFieldset(node: Element | null): boolean;
+/** Отслеживает собственный `disabled` и динамическое наследование от `<fieldset disabled>`. */
+export declare function useFieldsetDisabled(ref: RefObject<HTMLElement | null>, disabled?: boolean): boolean;

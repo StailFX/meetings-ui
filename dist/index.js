@@ -1,8 +1,8 @@
-import { r as reducedMotionCss, t as tokens, a as transition, m as motion, B as Button } from "./Skeleton-CI3dd1an.js";
-import { b, E, S, c, f } from "./Skeleton-CI3dd1an.js";
+import { r as reducedMotionCss, t as tokens, a as transition, m as motion, j as joinIds, I as IconButton, u as useIsoLayoutEffect, b as mergeRefs, c as useControllableState, d as useFieldsetDisabled, e as usePopoverPlacement, f as useTypeahead, g as useOutsideClick, i as isPrintableKey, B as Button } from "./Skeleton-DxqIYHkb.js";
+import { h, k, E, S, l, n } from "./Skeleton-DxqIYHkb.js";
 import { jsx, jsxs, Fragment } from "@emotion/react/jsx-runtime";
 import { Global, css, keyframes } from "@emotion/react";
-import { useState, useRef, useCallback, useEffect, useLayoutEffect, useId, forwardRef, useMemo, useContext, createContext } from "react";
+import { useId, forwardRef, useRef, useState, useCallback, useEffect, useMemo, useContext, createContext } from "react";
 import { createPortal } from "react-dom";
 function ReplicaGlobalStyles({ stableScrollbar = true }) {
   return /* @__PURE__ */ jsx(
@@ -10,6 +10,14 @@ function ReplicaGlobalStyles({ stableScrollbar = true }) {
     {
       styles: [
         reducedMotionCss,
+        css`
+          @media (forced-colors: none) {
+            ::selection { color: ${tokens.color.pineDeep}; background: ${tokens.color.lime}; }
+            :root { scrollbar-color: #78968a ${tokens.color.surfaceSoft}; }
+            :is(input, textarea) { caret-color: ${tokens.color.pine}; }
+            :is(button, a, [role='combobox']) { -webkit-tap-highlight-color: transparent; }
+          }
+        `,
         stableScrollbar ? css`
               html {
                 scrollbar-gutter: stable;
@@ -19,92 +27,19 @@ function ReplicaGlobalStyles({ stableScrollbar = true }) {
     }
   );
 }
-const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
-function useControllableState(value, defaultValue, onChange) {
-  const [inner, setInner] = useState(defaultValue);
-  const controlled = value !== void 0;
-  const current = controlled ? value : inner;
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-  const set = useCallback(
-    (next) => {
-      if (!controlled) setInner(next);
-      onChangeRef.current?.(next);
-    },
-    [controlled]
-  );
-  return [current, set];
-}
-function mergeRefs(...refs) {
-  return (node) => {
-    for (const ref of refs) {
-      if (!ref) continue;
-      if (typeof ref === "function") ref(node);
-      else ref.current = node;
-    }
-  };
-}
-function joinIds(...ids) {
-  const s = ids.filter(Boolean).join(" ");
-  return s || void 0;
-}
-function useOutsideClick(refs, handler, enabled) {
-  const handlerRef = useRef(handler);
-  handlerRef.current = handler;
-  useEffect(() => {
-    if (!enabled) return;
-    const onDown = (e) => {
-      const t = e.target;
-      if (!t) return;
-      if (refs.some((r) => r.current && r.current.contains(t))) return;
-      handlerRef.current();
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("touchstart", onDown);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("touchstart", onDown);
-    };
-  }, [enabled]);
-}
-function usePopoverPlacement(anchor, open, estimatedHeight = 320) {
-  const [placement, setPlacement] = useState("bottom");
-  useIsoLayoutEffect(() => {
-    if (!open || !anchor.current || typeof window === "undefined") return;
-    const rect = anchor.current.getBoundingClientRect();
-    const below = window.innerHeight - rect.bottom;
-    const above = rect.top;
-    setPlacement(below < estimatedHeight && above > below ? "top" : "bottom");
-  }, [open]);
-  return placement;
-}
-function useTypeahead(items, getText, isDisabled) {
-  const buffer = useRef("");
-  const timer = useRef(void 0);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  return (char, fromIndex) => {
-    clearTimeout(timer.current);
-    buffer.current += char.toLowerCase();
-    timer.current = setTimeout(() => {
-      buffer.current = "";
-    }, 500);
-    const q = buffer.current;
-    const n = items.length;
-    const allSame = q.split("").every((c2) => c2 === q[0]);
-    const search = allSame ? q[0] : q;
-    const start = allSame || q.length === 1 ? fromIndex + 1 : fromIndex;
-    for (let i = 0; i < n; i++) {
-      const idx = (start + i + n) % n;
-      const item = items[idx];
-      if (!isDisabled(item) && getText(item).toLowerCase().startsWith(search)) return idx;
-    }
-    return -1;
-  };
-}
-function isPrintableKey(e) {
-  return e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
-}
 const controlCss = css`
+  appearance: none;
+  min-width: 0;
+  -webkit-tap-highlight-color: transparent;
+  &[type='search']::-webkit-search-cancel-button,
+  &[type='search']::-webkit-search-decoration { appearance: none; }
+  &::-ms-reveal { display: none; }
+  @media (forced-colors: none) {
+    &:-webkit-autofill {
+      -webkit-text-fill-color: ${tokens.color.ink};
+      -webkit-box-shadow: 0 0 0 1000px ${tokens.color.surface} inset;
+    }
+  }
   box-sizing: border-box;
   width: 100%;
   min-height: ${tokens.control.heightMd};
@@ -116,6 +51,9 @@ const controlCss = css`
   font: inherit;
   font-family: ${tokens.font.sans};
   font-size: ${tokens.font.size.md};
+  @media (max-width: 900px), (pointer: coarse) {
+    &:is(input, textarea) { font-size: 16px; }
+  }
   line-height: 1.45;
   text-align: left;
   transition: ${transition(["border-color", "box-shadow", "background-color"], "fast")};
@@ -160,6 +98,12 @@ const popoverCss = css`
   border-radius: ${tokens.radius.md};
   box-shadow: ${tokens.shadow.popover};
   font-family: ${tokens.font.sans};
+  &[popover] {
+    position: fixed;
+    min-width: 0;
+    color: ${tokens.color.ink};
+    margin: 0;
+  }
   animation: replica-pop-in ${motion.fast} ${motion.easing};
 
   &[data-placement='bottom'] {
@@ -182,7 +126,8 @@ const popoverCss = css`
 `;
 const listboxCss = css`
   ${popoverCss};
-  max-height: 280px;
+  width: 100%;
+  max-height: min(280px, var(--replica-list-space, 280px));
   overflow-y: auto;
   overscroll-behavior: contain;
 `;
@@ -192,6 +137,11 @@ const optionCss = css`
   justify-content: space-between;
   gap: 10px;
   padding: 8px 10px;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  > svg { flex: none; }
+  @media (max-width: 900px), (pointer: coarse) { min-height: 44px; }
   border-radius: ${tokens.radius.xs};
   color: ${tokens.color.ink};
   font-size: ${tokens.font.size.md};
@@ -233,6 +183,8 @@ const visuallyHidden = css`
 `;
 const wrapCss$1 = css`
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 6px;
   min-width: 0;
   font-family: ${tokens.font.sans};
@@ -284,7 +236,7 @@ function FormField({ label, hint, error, required, hideLabel, id, className, chi
     }),
     hint && !error && /* @__PURE__ */ jsx("p", { id: hintId, css: hintCss, children: hint }),
     hint && error && /* @__PURE__ */ jsx("p", { id: hintId, css: visuallyHidden, children: hint }),
-    error && /* @__PURE__ */ jsx("p", { id: errorId, css: errorCss, children: error })
+    error && /* @__PURE__ */ jsx("p", { id: errorId, "aria-live": "polite", css: errorCss, children: error })
   ] });
 }
 const pillCss = css`
@@ -354,40 +306,6 @@ const ActionPill = forwardRef(function ActionPill2({ tone = "pine", trailing, le
   const { type = "button", ...btn } = rest;
   return /* @__PURE__ */ jsx("button", { ...btn, type, ref, css: [pillCss, tones[tone]], children: inner });
 });
-const wrapCss = css`
-  position: relative;
-  display: flex;
-  align-items: center;
-`;
-const adornCss = css`
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  display: inline-flex;
-  align-items: center;
-  color: ${tokens.color.muted};
-`;
-const TextField = forwardRef(function TextField2({ label, hint, error, required, hideLabel, id, className, type = "text", onValueChange, onChange, endAdornment, startAdornment, ...rest }, ref) {
-  return /* @__PURE__ */ jsx(FormField, { label, hint, error, required, hideLabel, id, className, children: ({ labelId: _l, ...field }) => /* @__PURE__ */ jsxs("div", { css: wrapCss, children: [
-    startAdornment && /* @__PURE__ */ jsx("span", { css: [adornCss, { left: 12 }], children: startAdornment }),
-    /* @__PURE__ */ jsx(
-      "input",
-      {
-        ...rest,
-        ...field,
-        ref,
-        type,
-        required,
-        css: [controlCss, startAdornment && { paddingLeft: 36 }, endAdornment && { paddingRight: 44 }],
-        onChange: (e) => {
-          onChange?.(e);
-          onValueChange?.(e.target.value, e);
-        }
-      }
-    ),
-    endAdornment && /* @__PURE__ */ jsx("span", { css: [adornCss, { right: 6 }], children: endAdornment })
-  ] }) });
-});
 const base = {
   width: 16,
   height: 16,
@@ -412,31 +330,90 @@ const EyeIcon = (p) => /* @__PURE__ */ jsxs("svg", { ...base, ...p, children: [
 ] });
 const EyeOffIcon = (p) => /* @__PURE__ */ jsx("svg", { ...base, ...p, children: /* @__PURE__ */ jsx("path", { d: "M2 2l12 12M6.6 6.6a2 2 0 002.8 2.8M4.2 4.5C2.6 5.6 1.5 8 1.5 8S4 12.5 8 12.5c1.3 0 2.4-.4 3.4-1M7 3.6c.3 0 .7-.1 1-.1 4 0 6.5 4.5 6.5 4.5s-.5 1-1.5 2", stroke: "currentColor", strokeWidth: "1.4", strokeLinecap: "round" }) });
 const UploadIcon = (p) => /* @__PURE__ */ jsx("svg", { ...base, ...p, children: /* @__PURE__ */ jsx("path", { d: "M8 11V3M4.5 6.5L8 3l3.5 3.5M3 13h10", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round", strokeLinejoin: "round" }) });
-const toggleCss = css`
+function ReplicaMark({ size = 40, inverted = false, className }) {
+  return /* @__PURE__ */ jsxs(
+    "svg",
+    {
+      className,
+      "aria-hidden": "true",
+      focusable: "false",
+      width: size,
+      height: size,
+      viewBox: "0 0 40 40",
+      stroke: "currentColor",
+      strokeWidth: "3.5",
+      strokeLinecap: "round",
+      css: {
+        flex: "none",
+        borderRadius: "29%",
+        color: inverted ? tokens.color.pine : tokens.color.lime,
+        background: inverted ? tokens.color.lime : tokens.color.pine,
+        "& path": { transformOrigin: "center", transition: "transform 240ms ease" },
+        "@media (hover: hover) and (prefers-reduced-motion: no-preference)": {
+          "a:hover & path:nth-of-type(odd)": { transform: "scaleY(1.5)" },
+          "a:hover & path:nth-of-type(even)": { transform: "scaleY(0.72)" }
+        }
+      },
+      children: [
+        /* @__PURE__ */ jsx("path", { d: "M9.5 15v10" }),
+        /* @__PURE__ */ jsx("path", { d: "M16.5 10v20" }),
+        /* @__PURE__ */ jsx("path", { d: "M23.5 15v10" }),
+        /* @__PURE__ */ jsx("path", { d: "M30.5 10v20" })
+      ]
+    }
+  );
+}
+const wrapCss = css`
+  position: relative;
+  display: flex;
+  align-items: center;
+`;
+const adornCss = css`
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: ${tokens.radius.xs};
-  background: transparent;
   color: ${tokens.color.muted};
-  cursor: pointer;
-  &:hover {
-    color: ${tokens.color.pine};
-    background: ${tokens.color.pineSoft};
-  }
-  &:focus-visible {
-    outline: 2px solid ${tokens.color.pine};
-    outline-offset: 1px;
-  }
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
 `;
+const TextField = forwardRef(function TextField2({ label, hint, error, required, hideLabel, id, className, type = "text", onValueChange, onChange, endAdornment, startAdornment, ...rest }, ref) {
+  return /* @__PURE__ */ jsx(FormField, { label, hint, error, required, hideLabel, id, className, children: ({ labelId: _l, ...field }) => /* @__PURE__ */ jsxs("div", { css: wrapCss, children: [
+    startAdornment && /* @__PURE__ */ jsx("span", { css: [adornCss, { left: 12 }], children: startAdornment }),
+    /* @__PURE__ */ jsx(
+      "input",
+      {
+        ...rest,
+        ...field,
+        ref,
+        type,
+        required,
+        css: [controlCss, startAdornment && { paddingLeft: 36 }, endAdornment && { paddingRight: 54 }],
+        onChange: (e) => {
+          onChange?.(e);
+          onValueChange?.(e.target.value, e);
+        }
+      }
+    ),
+    endAdornment && /* @__PURE__ */ jsx("span", { css: [adornCss, { right: 6 }], children: endAdornment })
+  ] }) });
+});
+function SearchField({ value, onValueChange, clearLabel = "Очистить поиск", ...props }) {
+  const input = useRef(null);
+  return /* @__PURE__ */ jsx(
+    TextField,
+    {
+      ...props,
+      type: "search",
+      ref: input,
+      value,
+      onValueChange,
+      endAdornment: value && !props.disabled && !props.readOnly ? /* @__PURE__ */ jsx(IconButton, { "aria-label": clearLabel, onClick: () => {
+        onValueChange("");
+        input.current?.focus();
+      }, children: /* @__PURE__ */ jsx(CloseIcon, {}) }) : null
+    }
+  );
+}
 const PasswordField = forwardRef(function PasswordField2({ toggleLabels = { show: "Показать пароль", hide: "Скрыть пароль" }, autoComplete = "current-password", disabled, ...rest }, ref) {
   const [visible, setVisible] = useState(false);
   return /* @__PURE__ */ jsx(
@@ -450,12 +427,11 @@ const PasswordField = forwardRef(function PasswordField2({ toggleLabels = { show
       spellCheck: false,
       autoCapitalize: "off",
       endAdornment: /* @__PURE__ */ jsx(
-        "button",
+        IconButton,
         {
-          type: "button",
-          css: toggleCss,
           "aria-label": visible ? toggleLabels.hide : toggleLabels.show,
           "aria-pressed": visible,
+          onMouseDown: (event) => event.preventDefault(),
           disabled,
           onClick: () => setVisible((v) => !v),
           children: visible ? /* @__PURE__ */ jsx(EyeOffIcon, {}) : /* @__PURE__ */ jsx(EyeIcon, {})
@@ -466,7 +442,7 @@ const PasswordField = forwardRef(function PasswordField2({ toggleLabels = { show
 });
 const areaCss = css`
   display: block;
-  resize: vertical;
+  resize: none;
   overflow-y: auto;
 `;
 const TextArea = forwardRef(function TextArea2({ label, hint, error, required, hideLabel, id, className, autosize = true, minRows = 3, maxRows = 14, onValueChange, onChange, value, ...rest }, ref) {
@@ -497,7 +473,7 @@ const TextArea = forwardRef(function TextArea2({ label, hint, error, required, h
       value,
       ref: mergeRefs(ref, inner),
       required,
-      css: [controlCss, areaCss, autosize && { resize: "none" }],
+      css: [controlCss, areaCss],
       onChange: (e) => {
         onChange?.(e);
         onValueChange?.(e.target.value, e);
@@ -547,10 +523,14 @@ function Select({
   const [selected, setSelected] = useControllableState(value, defaultValue, (v) => {
     if (v !== null) onChange?.(v);
   });
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(-1);
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
+  const isDisabled = useFieldsetDisabled(rootRef, disabled);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (isDisabled) setOpen(false);
+  }, [isDisabled]);
+  const [active, setActive] = useState(-1);
   const listId = `${useId()}-listbox`;
   const placement = usePopoverPlacement(triggerRef, open, 290);
   const typeahead = useTypeahead(options, (o) => o.label, (o) => Boolean(o.disabled));
@@ -573,29 +553,29 @@ function Select({
   const first = () => enabledIndex(0, 1);
   const last = () => enabledIndex(options.length - 1, -1);
   const openList = (at) => {
-    if (disabled) return;
+    if (isDisabled) return;
     setOpen(true);
     const i = at ?? (selectedIndex >= 0 ? selectedIndex : first());
     move(i);
   };
   const commit = (i) => {
     const o = options[i];
-    if (!o || o.disabled) return;
+    if (isDisabled || !o || o.disabled) return;
     setSelected(o.value);
   };
   const close = () => setOpen(false);
   const onKeyDown = (e) => {
-    if (disabled) return;
-    const k = e.key;
+    if (isDisabled) return;
+    const k2 = e.key;
     if (!open) {
-      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(k)) {
+      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(k2)) {
         e.preventDefault();
-        if (k === "ArrowUp" && selectedIndex < 0) openList(last());
+        if (k2 === "ArrowUp" && selectedIndex < 0) openList(last());
         else openList();
-      } else if (k === "Home") {
+      } else if (k2 === "Home") {
         e.preventDefault();
         openList(first());
-      } else if (k === "End") {
+      } else if (k2 === "End") {
         e.preventDefault();
         openList(last());
       } else if (isPrintableKey(e)) {
@@ -605,12 +585,12 @@ function Select({
       }
       return;
     }
-    switch (k) {
+    switch (k2) {
       case "ArrowDown": {
         e.preventDefault();
         if (e.altKey) return;
-        const n = enabledIndex(active + 1, 1);
-        if (n >= 0) move(n);
+        const n2 = enabledIndex(active + 1, 1);
+        if (n2 >= 0) move(n2);
         break;
       }
       case "ArrowUp": {
@@ -620,8 +600,8 @@ function Select({
           close();
           return;
         }
-        const n = enabledIndex(active - 1, -1);
-        if (n >= 0) move(n);
+        const n2 = enabledIndex(active - 1, -1);
+        if (n2 >= 0) move(n2);
         break;
       }
       case "Home":
@@ -634,14 +614,14 @@ function Select({
         break;
       case "PageDown": {
         e.preventDefault();
-        const n = enabledIndex(Math.min(active + 10, options.length - 1), -1);
-        if (n >= 0) move(n);
+        const n2 = enabledIndex(Math.min(active + 10, options.length - 1), -1);
+        if (n2 >= 0) move(n2);
         break;
       }
       case "PageUp": {
         e.preventDefault();
-        const n = enabledIndex(Math.max(active - 10, 0), 1);
-        if (n >= 0) move(n);
+        const n2 = enabledIndex(Math.max(active - 10, 0), 1);
+        if (n2 >= 0) move(n2);
         break;
       }
       case "Enter":
@@ -655,7 +635,6 @@ function Select({
         close();
         break;
       case "Tab":
-        commit(active);
         close();
         break;
       default:
@@ -673,13 +652,13 @@ function Select({
         ...field,
         ref: triggerRef,
         role: "combobox",
-        tabIndex: disabled ? -1 : 0,
+        tabIndex: isDisabled ? -1 : 0,
         "aria-controls": listId,
         "aria-expanded": open,
         "aria-haspopup": "listbox",
         "aria-labelledby": label != null ? labelId : void 0,
         "aria-label": label == null ? ariaLabel : void 0,
-        "aria-disabled": disabled || void 0,
+        "aria-disabled": isDisabled || void 0,
         "aria-activedescendant": open && active >= 0 ? optionId(active) : void 0,
         css: [controlCss, triggerCss$1, size === "sm" && { minHeight: tokens.control.heightSm, padding: "5px 10px" }],
         onClick: () => open ? close() : openList(),
@@ -688,7 +667,7 @@ function Select({
           if (!rootRef.current?.contains(e.relatedTarget)) close();
         },
         children: [
-          /* @__PURE__ */ jsx("span", { id: `${field.id}-value`, css: [!selectedOption && placeholderCss, { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }], children: selectedOption ? selectedOption.label : placeholder }),
+          /* @__PURE__ */ jsx("span", { id: `${field.id}-value`, css: [!selectedOption && placeholderCss, { minWidth: 0, overflowWrap: "anywhere", whiteSpace: "normal" }], children: selectedOption ? selectedOption.label : placeholder }),
           /* @__PURE__ */ jsx(ChevronDown, { css: chevronCss })
         ]
       }
@@ -741,7 +720,7 @@ function Combobox({
   defaultValue = null,
   onChange,
   placeholder = "Начните вводить",
-  disabled,
+  disabled: disabledProp,
   name,
   emptyText = "Ничего не найдено",
   filter = defaultComboboxFilter,
@@ -765,11 +744,28 @@ function Combobox({
   const [active, setActive] = useState(-1);
   const rootRef = useRef(null);
   const inputRef = useRef(null);
+  const disabled = useFieldsetDisabled(rootRef, disabledProp);
   const listId = `${useId()}-listbox`;
   const placement = usePopoverPlacement(inputRef, open, 290);
+  const prevValueRef = useRef(value);
   useEffect(() => {
+    if (value !== void 0 && value !== prevValueRef.current) {
+      prevValueRef.current = value;
+      setDirty(false);
+      setQuery(selectedOption?.label ?? "");
+      return;
+    }
+    prevValueRef.current = value;
     if (!dirty) setQuery(selectedOption?.label ?? "");
-  }, [selectedOption?.label]);
+  }, [value, selectedOption?.label]);
+  useEffect(() => {
+    if (disabled && open) {
+      setOpen(false);
+      setActive(-1);
+      setDirty(false);
+      setQuery(selectedOption?.label ?? "");
+    }
+  }, [disabled, open, selectedOption?.label]);
   const results = useMemo(
     () => (dirty ? options.filter((o) => filter(o, query)) : options).slice(0, maxResults),
     [options, filter, query, dirty, maxResults]
@@ -796,22 +792,23 @@ function Combobox({
     requestAnimationFrame(() => document.getElementById(optionId(i))?.scrollIntoView?.({ block: "nearest" }));
   };
   const step = (from, dir) => {
-    const n = results.length;
-    if (!n) return -1;
-    for (let k = 1; k <= n; k++) {
-      const i = ((from + dir * k) % n + n) % n;
+    const n2 = results.length;
+    if (!n2) return -1;
+    for (let k2 = 1; k2 <= n2; k2++) {
+      const i = ((from + dir * k2) % n2 + n2) % n2;
       if (!results[i].disabled) return i;
     }
     return -1;
   };
-  const openList = () => {
+  const openList = (fallback) => {
     if (disabled) return;
     setOpen(true);
-    const idx = results.findIndex((o) => o.value === selected);
-    if (idx >= 0) move(idx);
+    const idx = results.findIndex((o) => o.value === selected && !o.disabled);
+    const target = idx >= 0 ? idx : fallback;
+    if (target != null && target >= 0) move(target);
   };
   const commit = (o) => {
-    if (!o || o.disabled) return;
+    if (disabled || !o || o.disabled) return;
     setSelected(o.value);
     setDirty(false);
     setQuery(o.label);
@@ -822,20 +819,24 @@ function Combobox({
       case "ArrowDown":
         e.preventDefault();
         if (!open) {
-          openList();
-          if (e.altKey) return;
+          openList(e.altKey ? void 0 : step(-1, 1));
+          return;
         }
-        move(step(open ? active : -1, 1));
+        move(step(active, 1));
         break;
       case "ArrowUp":
         e.preventDefault();
-        if (!open) openList();
+        if (!open) {
+          openList(step(results.length, -1));
+          return;
+        }
         move(step(active < 0 ? results.length : active, -1));
         break;
       case "Enter":
-        if (open && active >= 0) {
+        if (open) {
           e.preventDefault();
-          commit(results[active]);
+          const targetIndex = active >= 0 ? active : dirty ? step(-1, 1) : -1;
+          if (targetIndex >= 0) commit(results[targetIndex]);
         }
         break;
       case "Escape":
@@ -854,7 +855,7 @@ function Combobox({
         break;
     }
   };
-  return /* @__PURE__ */ jsx(FormField, { label, hint, error, required, hideLabel, id, className, children: ({ labelId: _l, ...field }) => /* @__PURE__ */ jsxs("div", { ref: rootRef, css: { position: "relative" }, children: [
+  return /* @__PURE__ */ jsx(FormField, { label, hint, error, required, hideLabel, id, className, children: ({ labelId, ...field }) => /* @__PURE__ */ jsxs("div", { ref: rootRef, css: { position: "relative" }, children: [
     /* @__PURE__ */ jsx(
       "input",
       {
@@ -897,28 +898,38 @@ function Combobox({
       }
     ),
     open && /* @__PURE__ */ jsxs("div", { "data-placement": placement, css: [listboxCss, { padding: 0 }], children: [
-      /* @__PURE__ */ jsx("ul", { role: "listbox", id: listId, "aria-label": typeof label === "string" ? label : ariaLabel, css: { listStyle: "none", margin: 0, padding: 6 }, children: results.map((o, i) => /* @__PURE__ */ jsxs(
-        "li",
+      /* @__PURE__ */ jsx(
+        "ul",
         {
-          id: optionId(i),
-          role: "option",
-          "aria-selected": o.value === selected,
-          "aria-disabled": o.disabled || void 0,
-          "data-active": i === active,
-          css: optionCss,
-          onMouseDown: (e) => e.preventDefault(),
-          onMouseMove: () => !o.disabled && active !== i && setActive(i),
-          onClick: () => commit(o),
-          children: [
-            /* @__PURE__ */ jsxs("span", { children: [
-              o.label,
-              o.description && /* @__PURE__ */ jsx("span", { css: { display: "block", color: tokens.color.muted, fontSize: tokens.font.size.xs, fontWeight: 400 }, children: o.description })
-            ] }),
-            o.value === selected && /* @__PURE__ */ jsx(CheckIcon, {})
-          ]
-        },
-        o.value
-      )) }),
+          role: "listbox",
+          id: listId,
+          "aria-labelledby": label != null ? labelId : void 0,
+          "aria-label": label == null ? ariaLabel : void 0,
+          css: { listStyle: "none", margin: 0, padding: 6 },
+          children: results.map((o, i) => /* @__PURE__ */ jsxs(
+            "li",
+            {
+              id: optionId(i),
+              role: "option",
+              "aria-selected": o.value === selected,
+              "aria-disabled": o.disabled || void 0,
+              "data-active": i === active,
+              css: optionCss,
+              onMouseDown: (e) => e.preventDefault(),
+              onMouseMove: () => !o.disabled && active !== i && setActive(i),
+              onClick: () => commit(o),
+              children: [
+                /* @__PURE__ */ jsxs("span", { children: [
+                  o.label,
+                  o.description && /* @__PURE__ */ jsx("span", { css: { display: "block", color: tokens.color.muted, fontSize: tokens.font.size.xs, fontWeight: 400 }, children: o.description })
+                ] }),
+                o.value === selected && /* @__PURE__ */ jsx(CheckIcon, {})
+              ]
+            },
+            o.value
+          ))
+        }
+      ),
       results.length === 0 && /* @__PURE__ */ jsx("div", { role: "status", css: emptyCss, children: emptyText })
     ] }),
     name && /* @__PURE__ */ jsx("input", { type: "hidden", name, value: selected ?? "" })
@@ -947,13 +958,13 @@ function toUtc({ y, m, d }) {
 function fromUtc(dt) {
   return { y: dt.getUTCFullYear(), m: dt.getUTCMonth(), d: dt.getUTCDate() };
 }
-function addDays(v, n) {
+function addDays(v, n2) {
   const dt = toUtc(v);
-  dt.setUTCDate(dt.getUTCDate() + n);
+  dt.setUTCDate(dt.getUTCDate() + n2);
   return fromUtc(dt);
 }
-function addMonths(v, n) {
-  const total = v.y * 12 + v.m + n;
+function addMonths(v, n2) {
+  const total = v.y * 12 + v.m + n2;
   const y = Math.floor(total / 12);
   const m = (total % 12 + 12) % 12;
   return { y, m, d: Math.min(v.d, daysInMonth(y, m)) };
@@ -961,8 +972,8 @@ function addMonths(v, n) {
 function weekdayMon(v) {
   return (toUtc(v).getUTCDay() + 6) % 7;
 }
-function compareYmd(a, b2) {
-  return a.y - b2.y || a.m - b2.m || a.d - b2.d;
+function compareYmd(a, b) {
+  return a.y - b.y || a.m - b.m || a.d - b.d;
 }
 function todayYmd() {
   const now = /* @__PURE__ */ new Date();
@@ -1010,7 +1021,19 @@ const triggerCss = css`
 `;
 const dialogCss = css`
   ${popoverCss};
-  width: 296px;
+  width: min(296px, calc(100vw - 24px));
+  @media (max-width: 900px), (max-height: 740px) {
+    &&& {
+      position: fixed;
+      inset: calc(50dvh + var(--replica-sticky-height, 0px) / 2) auto auto 50%;
+      translate: -50% -50%;
+      width: min(328px, calc(100vw - 24px));
+      max-height: calc(100dvh - var(--replica-sticky-height, 0px) - 24px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      box-shadow: ${tokens.shadow.popover}, 0 0 0 100vmax rgba(13, 50, 43, 0.16);
+    }
+  }
   min-width: 0;
   padding: 12px;
 `;
@@ -1033,6 +1056,7 @@ const navBtnCss = css`
   justify-content: center;
   width: 32px;
   height: 32px;
+  @media (pointer: coarse) { width: 44px; height: 44px; }
   padding: 0;
   border: 1px solid transparent;
   border-radius: ${tokens.radius.xs};
@@ -1150,7 +1174,7 @@ function DatePicker({
   max,
   isDateDisabled,
   placeholder = "Выберите дату",
-  disabled,
+  disabled: disabledProp,
   name,
   today: todayIso,
   todayLabel = "Сегодня",
@@ -1162,7 +1186,8 @@ function DatePicker({
   required,
   hideLabel,
   id,
-  className
+  className,
+  "aria-label": ariaLabel
 }) {
   const [selectedIso, setSelectedIso] = useControllableState(value, defaultValue, onChange);
   const selected = parseIsoDate(selectedIso);
@@ -1173,6 +1198,7 @@ function DatePicker({
   const [focused, setFocused] = useState(selected ?? today);
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
+  const disabled = useFieldsetDisabled(rootRef, disabledProp);
   const dialogRef = useRef(null);
   const gridRef = useRef(null);
   const focusGrid = useRef(false);
@@ -1192,6 +1218,11 @@ function DatePicker({
   };
   useOutsideClick([rootRef], () => close(false), open);
   useEffect(() => {
+    if (disabled && open) {
+      focusGrid.current = false;
+      setOpen(false);
+      return;
+    }
     if (!open || !focusGrid.current) return;
     focusGrid.current = false;
     const cell = gridRef.current?.querySelector('[tabindex="0"]');
@@ -1208,7 +1239,7 @@ function DatePicker({
     focusGrid.current = true;
   };
   const choose = (v) => {
-    if (isDisabled(v)) return;
+    if (disabled || isDisabled(v)) return;
     setSelectedIso(toIsoDate(v));
     close();
   };
@@ -1248,7 +1279,7 @@ function DatePicker({
         return;
     }
     e.preventDefault();
-    moveFocus(next);
+    moveFocus(clamp(next));
   };
   const onDialogKey = (e) => {
     if (e.key === "Escape") {
@@ -1298,6 +1329,7 @@ function DatePicker({
         "aria-expanded": open,
         "aria-controls": open ? dialogId : void 0,
         "aria-labelledby": label != null ? `${labelId} ${field.id}-value` : void 0,
+        "aria-label": label == null ? ariaLabel : void 0,
         disabled,
         css: [controlCss, triggerCss],
         onClick: () => open ? close() : openDialog(),
@@ -1357,29 +1389,30 @@ function DatePicker({
           ] }),
           /* @__PURE__ */ jsxs("table", { ref: gridRef, role: "grid", "aria-labelledby": headingId, css: gridCss, onKeyDown: onGridKey, children: [
             /* @__PURE__ */ jsx("thead", { children: /* @__PURE__ */ jsx("tr", { children: RU_WEEKDAYS_SHORT.map((w, i) => /* @__PURE__ */ jsx("th", { scope: "col", abbr: RU_WEEKDAYS[i], "data-weekend": i >= 5, children: w }, w)) }) }),
-            /* @__PURE__ */ jsx("tbody", { children: rows.map((row, r) => /* @__PURE__ */ jsx("tr", { children: row.map((c2, i) => {
-              if (!c2) return /* @__PURE__ */ jsx("td", { role: "gridcell" }, i);
-              const isSel = selected != null && compareYmd(c2, selected) === 0;
-              const isFocus = compareYmd(c2, focused) === 0;
-              const isToday = compareYmd(c2, today) === 0;
-              const dis = isDisabled(c2);
+            /* @__PURE__ */ jsx("tbody", { children: rows.map((row, r) => /* @__PURE__ */ jsx("tr", { children: row.map((c, i) => {
+              if (!c) return /* @__PURE__ */ jsx("td", { role: "gridcell" }, i);
+              const isSel = selected != null && compareYmd(c, selected) === 0;
+              const isFocus = compareYmd(c, focused) === 0;
+              const isToday = compareYmd(c, today) === 0;
+              const dis = isDisabled(c);
               return /* @__PURE__ */ jsx(
                 "td",
                 {
                   role: "gridcell",
                   css: dayCss,
-                  "data-date": toIsoDate(c2),
+                  "data-date": toIsoDate(c),
                   "data-weekend": i >= 5,
                   tabIndex: isFocus ? 0 : -1,
                   "aria-selected": isSel,
                   "aria-disabled": dis || void 0,
                   "aria-current": isToday ? "date" : void 0,
-                  "aria-label": `${formatRuDate(c2)}, ${RU_WEEKDAYS[i]}`,
+                  "aria-label": `${formatRuDate(c)}, ${RU_WEEKDAYS[i]}`,
                   onClick: () => {
-                    setFocused(c2);
-                    choose(c2);
+                    if (dis) return;
+                    setFocused(c);
+                    choose(c);
                   },
-                  children: /* @__PURE__ */ jsx("span", { "aria-hidden": "true", children: c2.d })
+                  children: /* @__PURE__ */ jsx("span", { "aria-hidden": "true", children: c.d })
                 },
                 i
               );
@@ -1477,12 +1510,14 @@ function Checkbox({
   "aria-invalid": invalid
 }) {
   const [state, setState] = useControllableState(checked, defaultChecked);
+  const rootRef = useRef(null);
+  const isDisabled = useFieldsetDisabled(rootRef, disabled);
   const auto = useId();
   const boxId = id ?? `rc-${auto}`;
   const labelId = `${boxId}-label`;
   const descId = description ? `${boxId}-desc` : void 0;
   const toggle = () => {
-    if (disabled) return;
+    if (isDisabled) return;
     const next = state !== true;
     setState(next);
     onChange?.(next);
@@ -1496,15 +1531,15 @@ function Checkbox({
       toggle();
     }
   };
-  return /* @__PURE__ */ jsxs("span", { css: rowCss$1, className, "data-disabled": disabled || void 0, onClick: toggle, children: [
+  return /* @__PURE__ */ jsxs("span", { ref: rootRef, css: rowCss$1, className, "data-disabled": isDisabled || void 0, onClick: toggle, children: [
     /* @__PURE__ */ jsx(
       "span",
       {
         id: boxId,
         role: "checkbox",
-        tabIndex: disabled ? -1 : 0,
+        tabIndex: isDisabled ? -1 : 0,
         "aria-checked": state,
-        "aria-disabled": disabled || void 0,
+        "aria-disabled": isDisabled || void 0,
         "aria-labelledby": labelId,
         "aria-describedby": [descId, describedBy].filter(Boolean).join(" ") || void 0,
         "aria-invalid": invalid || void 0,
@@ -1597,6 +1632,8 @@ function Switch({
   size = "md"
 }) {
   const [on, setOn] = useControllableState(checked, defaultChecked, onChange);
+  const rootRef = useRef(null);
+  const isDisabled = useFieldsetDisabled(rootRef, disabled);
   const auto = useId();
   const switchId = id ?? `rs-${auto}`;
   const labelId = `${switchId}-label`;
@@ -1612,7 +1649,7 @@ function Switch({
           transform: translateX(12px);
         }
       ` : null;
-  return /* @__PURE__ */ jsxs("span", { css: rowCss, className, "data-disabled": disabled || void 0, children: [
+  return /* @__PURE__ */ jsxs("span", { ref: rootRef, css: rowCss, className, "data-disabled": isDisabled || void 0, children: [
     /* @__PURE__ */ jsx(
       "button",
       {
@@ -1622,12 +1659,12 @@ function Switch({
         "aria-checked": on,
         "aria-labelledby": labelId,
         "aria-describedby": descId,
-        disabled,
+        disabled: isDisabled,
         css: [trackCss$1, small],
-        onClick: () => setOn(!on)
+        onClick: () => !isDisabled && setOn(!on)
       }
     ),
-    /* @__PURE__ */ jsxs("span", { onClick: () => !disabled && setOn(!on), children: [
+    /* @__PURE__ */ jsxs("span", { onClick: () => !isDisabled && setOn(!on), children: [
       /* @__PURE__ */ jsx("span", { id: labelId, children: label }),
       description && /* @__PURE__ */ jsx("span", { id: descId, css: descCss, children: description })
     ] }),
@@ -1647,6 +1684,8 @@ const tagCss = css`
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
   max-width: 100%;
   padding: 3px 4px 3px 10px;
   border-radius: ${tokens.radius.pill};
@@ -1672,8 +1711,10 @@ const removeCss = css`
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  @media (pointer: coarse) { width: 36px; height: 36px; }
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -1703,6 +1744,7 @@ const inputCss = css`
   color: ${tokens.color.ink};
   font: inherit;
   font-size: ${tokens.font.size.md};
+  @media (max-width: 900px), (pointer: coarse) { min-height: 44px; font-size: 16px; }
   &::placeholder {
     color: ${tokens.color.subtle};
   }
@@ -1730,8 +1772,11 @@ function TagInput({
   const [draft, setDraft] = useState("");
   const [localError, setLocalError] = useState(null);
   const [focused, setFocused] = useState(false);
+  const rootRef = useRef(null);
   const inputRef = useRef(null);
+  const isDisabled = useFieldsetDisabled(rootRef, disabled);
   const add = (raw) => {
+    if (isDisabled) return null;
     let next = [...tags];
     let err = null;
     for (const r of raw) {
@@ -1754,10 +1799,12 @@ function TagInput({
     return err;
   };
   const removeAt = (i) => {
-    setTags(tags.filter((_, k) => k !== i));
+    if (isDisabled) return;
+    setTags(tags.filter((_, k2) => k2 !== i));
     inputRef.current?.focus();
   };
   const onKeyDown = (e) => {
+    if (isDisabled) return;
     if (e.key === "Enter" || e.key === ",") {
       if (!draft.trim()) {
         if (e.key === ",") e.preventDefault();
@@ -1781,11 +1828,12 @@ function TagInput({
   return /* @__PURE__ */ jsx(FormField, { label, hint, error: shownError, required, hideLabel, id, className, children: ({ labelId: _l, ...field }) => /* @__PURE__ */ jsxs(
     "div",
     {
+      ref: rootRef,
       css: [controlCss, boxCss],
       "data-focus-within": focused,
-      "aria-disabled": disabled || void 0,
+      "aria-disabled": isDisabled || void 0,
       "aria-invalid": field["aria-invalid"],
-      onClick: () => inputRef.current?.focus(),
+      onClick: () => !isDisabled && inputRef.current?.focus(),
       children: [
         tags.length > 0 && /* @__PURE__ */ jsx("ul", { "aria-label": "Добавлено", css: { display: "contents", listStyle: "none", margin: 0, padding: 0 }, children: tags.map((tag, i) => /* @__PURE__ */ jsxs("li", { css: tagCss, children: [
           /* @__PURE__ */ jsx("span", { children: tag }),
@@ -1795,7 +1843,7 @@ function TagInput({
               type: "button",
               css: removeCss,
               "aria-label": removeLabel(tag),
-              disabled,
+              disabled: isDisabled,
               onClick: (e) => {
                 e.stopPropagation();
                 removeAt(i);
@@ -1812,7 +1860,7 @@ function TagInput({
             type: "text",
             css: inputCss,
             value: draft,
-            disabled,
+            disabled: isDisabled,
             placeholder: tags.length ? "" : placeholder,
             enterKeyHint: "enter",
             onChange: (e) => {
@@ -2160,14 +2208,16 @@ function Tabs({
   const refs = useRef([]);
   const tabId = (i) => `${uid}-tab-${i}`;
   const panelId = (i) => `${uid}-panel-${i}`;
+  const tabbableValue = items.some((i) => i.value === current && !i.disabled) ? current : firstEnabled;
   const focusAt = (i) => {
+    if (!items[i] || items[i].disabled) return;
     refs.current[i]?.focus();
     if (activation === "automatic") setCurrent(items[i].value);
   };
   const nextEnabled = (from, dir) => {
-    const n = items.length;
-    for (let k = 1; k <= n; k++) {
-      const i = ((from + dir * k) % n + n) % n;
+    const n2 = items.length;
+    for (let k2 = 1; k2 <= n2; k2++) {
+      const i = ((from + dir * k2) % n2 + n2) % n2;
       if (!items[i].disabled) return i;
     }
     return from;
@@ -2197,7 +2247,7 @@ function Tabs({
           role: "tab",
           "aria-selected": selected,
           "aria-controls": panelId(i),
-          tabIndex: selected ? 0 : -1,
+          tabIndex: !item.disabled && item.value === tabbableValue ? 0 : -1,
           disabled: item.disabled,
           css: tabCss,
           onClick: () => setCurrent(item.value),
@@ -2236,7 +2286,11 @@ const panelCss = css`
   flex-direction: column;
   box-sizing: border-box;
   width: 100%;
+  min-width: 0;
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-wrap: anywhere;
+  @media (max-height: 480px) { && { overflow-y: auto; display: block; } }
   overflow: hidden;
   border-radius: ${tokens.radius.xl};
   background: ${tokens.color.surface};
@@ -2274,30 +2328,14 @@ const footCss = css`
   gap: 8px;
   padding: 14px 22px 18px;
   border-top: 1px solid ${tokens.color.line};
+  @media (max-width: 480px) {
+    > button { flex: 1 1 100%; min-width: 0; white-space: normal; }
+  }
 `;
 const closeCss = css`
   position: absolute;
-  top: 14px;
-  right: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: ${tokens.radius.sm};
-  background: transparent;
-  color: ${tokens.color.muted};
-  cursor: pointer;
-  &:hover {
-    background: ${tokens.color.pineSoft};
-    color: ${tokens.color.pine};
-  }
-  &:focus-visible {
-    outline: 2px solid ${tokens.color.pine};
-    outline-offset: 1px;
-  }
+  top: 8px;
+  right: 8px;
 `;
 function Dialog({
   open,
@@ -2327,10 +2365,12 @@ function Dialog({
     const { body } = document;
     const prevOverflow = body.style.overflow;
     const prevPadding = body.style.paddingRight;
-    const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+    const widthBeforeLock = document.documentElement.clientWidth;
     body.style.overflow = "hidden";
-    if (scrollbar > 0) body.style.paddingRight = `${scrollbar}px`;
+    const delta = document.documentElement.clientWidth - widthBeforeLock;
+    if (delta > 0) body.style.paddingRight = `${parseFloat(getComputedStyle(body).paddingRight || "0") + delta}px`;
     const onKey = (e) => {
+      if (e.defaultPrevented) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         onCloseRef.current();
@@ -2357,9 +2397,9 @@ function Dialog({
         first.focus();
       }
     };
-    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("keydown", onKey);
       body.style.overflow = prevOverflow;
       body.style.paddingRight = prevPadding;
       if (previous && typeof previous.focus === "function") previous.focus();
@@ -2390,7 +2430,7 @@ function Dialog({
                 /* @__PURE__ */ jsx("h2", { id: titleId, children: title }),
                 description && /* @__PURE__ */ jsx("p", { id: descId, children: description })
               ] }),
-              /* @__PURE__ */ jsx("button", { type: "button", css: closeCss, "aria-label": closeLabel, onClick: onClose, children: /* @__PURE__ */ jsx(CloseIcon, {}) }),
+              /* @__PURE__ */ jsx(IconButton, { css: closeCss, "aria-label": closeLabel, onClick: onClose, children: /* @__PURE__ */ jsx(CloseIcon, {}) }),
               children != null && /* @__PURE__ */ jsx("div", { css: bodyCss, "data-dialog-body": "", children }),
               footer && /* @__PURE__ */ jsx("div", { css: footCss, children: footer })
             ]
@@ -2399,6 +2439,19 @@ function Dialog({
       }
     ),
     document.body
+  );
+}
+function ConfirmDialog({ confirmLabel, cancelLabel = "Отмена", onConfirm, disabled, ...props }) {
+  return /* @__PURE__ */ jsx(
+    Dialog,
+    {
+      ...props,
+      role: "alertdialog",
+      footer: /* @__PURE__ */ jsxs(Fragment, { children: [
+        /* @__PURE__ */ jsx(Button, { "data-autofocus": true, variant: "secondary", onClick: props.onClose, children: cancelLabel }),
+        /* @__PURE__ */ jsx(Button, { variant: "danger", disabled, onClick: onConfirm, children: confirmLabel })
+      ] })
+    }
   );
 }
 const ToastContext = createContext(null);
@@ -2664,11 +2717,12 @@ function FileDropzone({
 }) {
   const auto = useId();
   const baseId = id ?? `rdz-${auto}`;
+  const rootRef = useRef(null);
   const inputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const depth = useRef(0);
   const busy = typeof progress === "number";
-  const inactive = disabled || busy;
+  const inactive = useFieldsetDisabled(rootRef, disabled) || busy;
   const autoHint = [
     accept ? `Форматы: ${accept.split(",").map((s) => s.trim()).join(", ")}` : null,
     maxSize ? `до ${formatBytes(maxSize)}` : null
@@ -2712,7 +2766,7 @@ function FileDropzone({
     setDragging(false);
     handle(e.dataTransfer?.files ?? null);
   };
-  return /* @__PURE__ */ jsxs("div", { className, css: { display: "grid", gap: 6 }, children: [
+  return /* @__PURE__ */ jsxs("div", { ref: rootRef, className, css: { display: "grid", gap: 6 }, children: [
     /* @__PURE__ */ jsxs(
       "div",
       {
@@ -2738,6 +2792,7 @@ function FileDropzone({
             {
               variant: "secondary",
               size: "sm",
+              css: { "@media (max-width: 900px), (pointer: coarse)": { minHeight: 44 } },
               disabled: inactive,
               "aria-describedby": joinIds(errorId, hintId),
               onClick: () => inputRef.current?.click(),
@@ -2827,7 +2882,7 @@ function getTimeZoneOptions(at = /* @__PURE__ */ new Date()) {
       keywords: [off, off.replace("−", "-"), zone.split("/").pop() ?? zone],
       offset
     };
-  }).sort((a, b2) => a.offset - b2.offset || a.value.localeCompare(b2.value)).map(({ offset: _o, ...o }) => o);
+  }).sort((a, b) => a.offset - b.offset || a.value.localeCompare(b.value)).map(({ offset: _o, ...o }) => o);
 }
 function getLocalTimeZone() {
   try {
@@ -2839,22 +2894,27 @@ function getLocalTimeZone() {
 export {
   ActionPill,
   Button,
+  h as ButtonBase,
   Checkbox,
   Combobox,
+  ConfirmDialog,
   DatePicker,
   Dialog,
   Disclosure,
-  b as EmptyState,
+  k as EmptyState,
   E as ErrorState,
   FileDropzone,
   FormField,
+  IconButton,
   Meter,
   PasswordField,
   ProgressBar,
   ReplicaGlobalStyles,
+  ReplicaMark,
+  SearchField,
   Select,
   S as Skeleton,
-  c as Spinner,
+  l as Spinner,
   Switch,
   Tabs,
   TagInput,
@@ -2862,7 +2922,7 @@ export {
   TextField,
   ToastProvider,
   defaultComboboxFilter,
-  f as focusRing,
+  n as focusRing,
   formatBytes,
   formatRuDate,
   formatUtcOffset,

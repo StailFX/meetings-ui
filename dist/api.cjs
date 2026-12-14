@@ -3,7 +3,7 @@ Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 const react = require("react");
 const jsxRuntime = require("@emotion/react/jsx-runtime");
 const react$1 = require("@emotion/react");
-const Skeleton = require("./Skeleton-BQBZKQVU.cjs");
+const Skeleton = require("./Skeleton-NjtqT_N_.cjs");
 const DEFAULT_ERROR_MESSAGES = {
   network: "Нет связи с сервером. Проверьте подключение и повторите.",
   timeout: "Сервер не ответил вовремя. Повторите попытку.",

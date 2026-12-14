@@ -1,6 +1,11 @@
 import { type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode } from 'react';
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md';
+/** Для составных контролов с собственной раскладкой содержимого, например дней календаря. */
+export declare const ButtonBase: import("react").ForwardRefExoticComponent<ButtonHTMLAttributes<HTMLButtonElement> & import("react").RefAttributes<HTMLButtonElement>>;
+export declare const IconButton: import("react").ForwardRefExoticComponent<ButtonHTMLAttributes<HTMLButtonElement> & {
+    'aria-label': string;
+} & import("react").RefAttributes<HTMLButtonElement>>;
 interface CommonProps {
     variant?: ButtonVariant;
     size?: ButtonSize;
