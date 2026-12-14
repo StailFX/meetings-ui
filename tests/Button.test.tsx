@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ActionPill, Button } from '../src';
+import { ActionPill, Button, ButtonBase } from '../src';
 
 describe('Button', () => {
   it('кликается мышью и клавиатурой', async () => {
@@ -93,4 +93,19 @@ describe('ActionPill', () => {
     render(<ActionPill disabled>В повестку</ActionPill>);
     expect(screen.getByRole('button', { name: 'В повестку' })).toBeDisabled();
   });
+});
+
+it('ButtonBase preserves direct children, keyboard action and disabled semantics', async () => {
+  const onClick = jest.fn();
+  const view = render(<ButtonBase aria-pressed={false} onClick={onClick}><strong>День</strong></ButtonBase>);
+  const el = screen.getByRole('button', { name: 'День' });
+  expect(el.firstElementChild?.tagName).toBe('STRONG');
+  expect(el).toHaveAttribute('type', 'button');
+  expect(el).toHaveAttribute('aria-pressed', 'false');
+  el.focus();
+  await userEvent.keyboard('{Enter} ');
+  expect(onClick).toHaveBeenCalledTimes(2);
+  view.rerender(<ButtonBase disabled onClick={onClick}>День</ButtonBase>);
+  await userEvent.click(el);
+  expect(onClick).toHaveBeenCalledTimes(2);
 });

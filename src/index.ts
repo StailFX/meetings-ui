@@ -5,7 +5,7 @@ export type { ReplicaGlobalStylesProps } from './GlobalStyles';
 
 export { FormField } from './components/FormField';
 export type { FormFieldProps, FieldControlProps, FieldBaseProps } from './components/FormField';
-export { Button } from './components/Button';
+export { Button, ButtonBase } from './components/Button';
 export type { ButtonProps, ButtonVariant, ButtonSize, ButtonAsButtonProps, ButtonAsLinkProps } from './components/Button';
 export { ActionPill } from './components/ActionPill';
 export type { ActionPillProps, ActionPillTone } from './components/ActionPill';

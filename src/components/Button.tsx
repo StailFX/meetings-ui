@@ -13,6 +13,32 @@ import { Spinner } from './Spinner';
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md';
 
+const surfaceCss = css`
+  appearance: none;
+  box-sizing: border-box;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+
+  &:disabled, &[aria-disabled='true'] { cursor: not-allowed; }
+  &:focus-visible { outline: 2px solid ${t.color.pine}; outline-offset: 2px; }
+  @media (forced-colors: active) {
+    &:focus-visible { outline-color: Highlight; }
+  }
+`;
+
+/** Для составных контролов с собственной раскладкой содержимого, например дней календаря. */
+export const ButtonBase = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(
+  function ButtonBase({ type = 'button', ...props }, ref) {
+    return <button type={type} {...props} ref={ref} css={surfaceCss} />;
+  },
+);
+
 interface CommonProps {
   variant?: ButtonVariant;
   size?: ButtonSize;
@@ -192,7 +218,7 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
     unknown
   >;
   return (
-    <button
+    <ButtonBase
       {...(buttonRest as ButtonHTMLAttributes<HTMLButtonElement>)}
       ref={ref as Ref<HTMLButtonElement>}
       type={type}
@@ -202,6 +228,6 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
       onClick={handleClick}
     >
       {content}
-    </button>
+    </ButtonBase>
   );
 });
