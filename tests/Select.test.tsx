@@ -226,3 +226,21 @@ describe('Select inside disabled fieldset', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 });
+
+it('keeps the styled list usable when the browser refuses the top layer', async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'showPopover');
+  Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+    configurable: true, value: () => { throw new DOMException('inactive', 'InvalidStateError'); },
+  });
+  try {
+    const onChange = jest.fn();
+    render(<Select label="Кому" options={options} onChange={onChange} />);
+    await userEvent.click(screen.getByRole('combobox'));
+    expect(screen.getByRole('listbox')).not.toHaveAttribute('popover');
+    await userEvent.click(screen.getByRole('option', {name:'Вручную'}));
+    expect(onChange).toHaveBeenCalledWith('manual');
+  } finally {
+    if (descriptor) Object.defineProperty(HTMLElement.prototype, 'showPopover', descriptor);
+    else Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
+  }
+});

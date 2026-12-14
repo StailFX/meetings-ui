@@ -80,7 +80,12 @@ export function usePopoverPlacement(
     // The top layer escapes clipped cards without changing DOM ownership or Tab order.
     if (popup?.showPopover) {
       popup.setAttribute('popover', 'manual');
-      popup.showPopover();
+      try {
+        popup.showPopover();
+      } catch (error) {
+        popup.removeAttribute('popover');
+        if (!(error instanceof DOMException && error.name === 'InvalidStateError')) throw error;
+      }
     }
     const update = () => {
       const rect = trigger.getBoundingClientRect();
@@ -103,7 +108,7 @@ export function usePopoverPlacement(
       const x = Math.max(left + 8, Math.min(rect.left, left + (viewport?.width ?? window.innerWidth) - width - 8));
       if (!calendar) popup.style.width = `${width}px`;
       const y = flip ? rect.top - popup.offsetHeight - 6 : rect.bottom + 6;
-      popup.style.inset = `${Math.max(top + 6, y)}px auto auto ${x}px`;
+      popup.style.inset = `${Math.max(Math.max(top, inset) + 6, y)}px auto auto ${x}px`;
 
     };
     update();
@@ -122,7 +127,11 @@ export function usePopoverPlacement(
       observer?.disconnect();
       window.removeEventListener('scroll', onScroll, true);
       if (popup?.isConnected && popup.hasAttribute('popover')) {
-        popup.hidePopover();
+        try {
+          popup.hidePopover();
+        } catch (error) {
+          if (!(error instanceof DOMException && error.name === 'InvalidStateError')) throw error;
+        }
         popup.removeAttribute('popover');
       }
       viewport?.removeEventListener('resize', update);
