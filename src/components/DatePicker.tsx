@@ -52,7 +52,19 @@ const triggerCss = css`
 `;
 const dialogCss = css`
   ${popoverCss};
-  width: 296px;
+  width: min(296px, calc(100vw - 24px));
+  @media (max-width: 900px), (max-height: 740px) {
+    && {
+      position: fixed;
+      inset: calc(50dvh + var(--replica-sticky-height, 0px) / 2) auto auto 50%;
+      translate: -50% -50%;
+      width: min(328px, calc(100vw - 24px));
+      max-height: calc(100dvh - var(--replica-sticky-height, 0px) - 24px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      box-shadow: ${t.shadow.popover}, 0 0 0 100vmax rgba(13, 50, 43, 0.16);
+    }
+  }
   min-width: 0;
   padding: 12px;
 `;
@@ -75,6 +87,7 @@ const navBtnCss = css`
   justify-content: center;
   width: 32px;
   height: 32px;
+  @media (pointer: coarse) { width: 44px; height: 44px; }
   padding: 0;
   border: 1px solid transparent;
   border-radius: ${t.radius.xs};
@@ -244,6 +257,11 @@ export function DatePicker({
   useOutsideClick([rootRef], () => close(false), open);
 
   useEffect(() => {
+    if (disabled && open) {
+      focusGrid.current = false;
+      setOpen(false);
+      return;
+    }
     if (!open || !focusGrid.current) return;
     focusGrid.current = false;
     const cell = gridRef.current?.querySelector<HTMLElement>('[tabindex="0"]');
@@ -263,7 +281,7 @@ export function DatePicker({
   };
 
   const choose = (v: YMD) => {
-    if (isDisabled(v)) return;
+    if (disabled || isDisabled(v)) return;
     setSelectedIso(toIsoDate(v));
     close();
   };

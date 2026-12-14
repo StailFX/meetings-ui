@@ -152,3 +152,15 @@ describe('DatePicker', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+it('closes an open calendar when the form becomes locked', async () => {
+  const change = jest.fn();
+  const view = render(<DatePicker label="Срок" onChange={change} />);
+  await userEvent.click(screen.getByRole('button', { name: /Срок/ }));
+  expect(screen.getByRole('dialog')).toBeVisible();
+  view.rerender(<DatePicker label="Срок" disabled onChange={change} />);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(change).not.toHaveBeenCalled();
+  view.rerender(<DatePicker label="Срок" onChange={change} />);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
