@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Combobox, Select, type SelectOption } from '../src';
+import { Combobox, DatePicker, Select, type SelectOption } from '../src';
 
 const options: SelectOption[] = [
   { value: 'live', label: 'GigaChat' },
@@ -224,6 +224,40 @@ describe('Select inside disabled fieldset', () => {
     expect(wrapped).toHaveAttribute('tabindex', '-1');
     await userEvent.click(wrapped);
     expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('closes open Combobox and DatePicker when ancestor fieldset becomes disabled', async () => {
+    const view = render(
+      <fieldset disabled={false}>
+        <Combobox label="Пояс" options={options} />
+        <DatePicker label="Срок" today="2026-12-14" />
+      </fieldset>,
+    );
+    await userEvent.click(screen.getByRole('combobox', { name: 'Пояс' }));
+    expect(screen.getByRole('listbox')).toBeVisible();
+    view.rerender(
+      <fieldset disabled>
+        <Combobox label="Пояс" options={options} />
+        <DatePicker label="Срок" today="2026-12-14" />
+      </fieldset>,
+    );
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    view.rerender(
+      <fieldset disabled={false}>
+        <Combobox label="Пояс" options={options} />
+        <DatePicker label="Срок" today="2026-12-14" />
+      </fieldset>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Срок/ }));
+    expect(screen.getByRole('dialog')).toBeVisible();
+    view.rerender(
+      <fieldset disabled>
+        <Combobox label="Пояс" options={options} />
+        <DatePicker label="Срок" today="2026-12-14" />
+      </fieldset>,
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 

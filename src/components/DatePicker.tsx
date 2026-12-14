@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { tokens as t, transition } from '../tokens';
 import { controlCss, popoverCss } from '../styles';
 import { CalendarIcon, ChevronLeft, ChevronRight } from '../icons';
-import { useControllableState, useOutsideClick, usePopoverPlacement } from '../utils';
+import { useControllableState, useFieldsetDisabled, useOutsideClick, usePopoverPlacement } from '../utils';
 import {
   addDays,
   addMonths,
@@ -208,7 +208,7 @@ export function DatePicker({
   max,
   isDateDisabled,
   placeholder = 'Выберите дату',
-  disabled,
+  disabled: disabledProp,
   name,
   today: todayIso,
   todayLabel = 'Сегодня',
@@ -232,6 +232,7 @@ export function DatePicker({
   const [focused, setFocused] = useState<YMD>(selected ?? today);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const disabled = useFieldsetDisabled(rootRef, disabledProp);
   const dialogRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLTableElement>(null);
   const focusGrid = useRef(false);

@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type R
 import { tokens as t } from '../tokens';
 import { chevronCss, controlCss, listboxCss, optionCss } from '../styles';
 import { ChevronDown, CheckIcon } from '../icons';
-import { useControllableState, useOutsideClick, usePopoverPlacement } from '../utils';
+import { useControllableState, useFieldsetDisabled, useOutsideClick, usePopoverPlacement } from '../utils';
 import { FormField, type FieldBaseProps } from './FormField';
 
 export interface ComboboxOption<V extends string = string> {
@@ -54,7 +54,7 @@ export function Combobox<V extends string = string>({
   defaultValue = null,
   onChange,
   placeholder = 'Начните вводить',
-  disabled,
+  disabled: disabledProp,
   name,
   emptyText = 'Ничего не найдено',
   filter = defaultComboboxFilter,
@@ -78,6 +78,7 @@ export function Combobox<V extends string = string>({
   const [active, setActive] = useState(-1);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const disabled = useFieldsetDisabled(rootRef, disabledProp);
   const listId = `${useId()}-listbox`;
   const placement = usePopoverPlacement(inputRef, open, 290);
 
