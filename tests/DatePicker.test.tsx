@@ -151,6 +151,50 @@ describe('DatePicker', () => {
     await userEvent.click(trigger);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('клавиатурная навигация в календаре не выходит за пределы min/max', async () => {
+    render(<DatePicker label="Дата" today={TODAY} min="2026-12-10" max="2026-12-20" />);
+    await userEvent.click(screen.getByRole('button', { name: /Дата/ }));
+    expect(cell('2026-12-12')).toHaveFocus();
+
+    await userEvent.keyboard('{PageUp}');
+    expect(screen.getByRole('dialog', { name: 'Декабрь 2026' })).toBeInTheDocument();
+    expect(cell('2026-12-10')).toHaveFocus();
+
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(cell('2026-12-10')).toHaveFocus();
+
+    await userEvent.keyboard('{ArrowUp}');
+    expect(cell('2026-12-10')).toHaveFocus();
+
+    await userEvent.keyboard('{Home}');
+    expect(cell('2026-12-10')).toHaveFocus();
+
+    await userEvent.keyboard('{PageDown}');
+    expect(screen.getByRole('dialog', { name: 'Декабрь 2026' })).toBeInTheDocument();
+    expect(cell('2026-12-20')).toHaveFocus();
+
+    await userEvent.keyboard('{ArrowRight}');
+    expect(cell('2026-12-20')).toHaveFocus();
+
+    await userEvent.keyboard('{ArrowDown}');
+    expect(cell('2026-12-20')).toHaveFocus();
+
+    await userEvent.keyboard('{Shift>}{PageDown}{/Shift}');
+    expect(screen.getByRole('dialog', { name: 'Декабрь 2026' })).toBeInTheDocument();
+    expect(cell('2026-12-20')).toHaveFocus();
+
+    await userEvent.keyboard('{Shift>}{PageUp}{/Shift}');
+    expect(screen.getByRole('dialog', { name: 'Декабрь 2026' })).toBeInTheDocument();
+    expect(cell('2026-12-10')).toHaveFocus();
+  });
+
+  it('поддерживает aria-label без видимого label', () => {
+    render(<DatePicker aria-label="Срок задачи" today={TODAY} />);
+    const trigger = screen.getByRole('button', { name: 'Срок задачи' });
+    expect(trigger).toHaveAttribute('aria-label', 'Срок задачи');
+    expect(trigger).not.toHaveAttribute('aria-labelledby');
+  });
 });
 
 it('closes an open calendar when the form becomes locked', async () => {

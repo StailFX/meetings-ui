@@ -41,6 +41,7 @@ export interface DatePickerProps extends FieldBaseProps {
   clearLabel?: string;
   /** Скрыть кнопку «Очистить». */
   clearable?: boolean;
+  'aria-label'?: string;
 }
 
 const triggerCss = css`
@@ -220,6 +221,7 @@ export function DatePicker({
   hideLabel,
   id,
   className,
+  'aria-label': ariaLabel,
 }: DatePickerProps) {
   const [selectedIso, setSelectedIso] = useControllableState<string | null>(value, defaultValue, onChange);
   const selected = parseIsoDate(selectedIso);
@@ -322,7 +324,7 @@ export function DatePicker({
         return;
     }
     e.preventDefault();
-    moveFocus(next);
+    moveFocus(clamp(next));
   };
 
   const onDialogKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -378,6 +380,7 @@ export function DatePicker({
             aria-expanded={open}
             aria-controls={open ? dialogId : undefined}
             aria-labelledby={label != null ? `${labelId} ${field.id}-value` : undefined}
+            aria-label={label == null ? ariaLabel : undefined}
             disabled={disabled}
             css={[controlCss, triggerCss]}
             onClick={() => (open ? close() : openDialog())}
@@ -460,6 +463,7 @@ export function DatePicker({
                             aria-current={isToday ? 'date' : undefined}
                             aria-label={`${formatRuDate(c)}, ${RU_WEEKDAYS[i]}`}
                             onClick={() => {
+                              if (dis) return;
                               setFocused(c);
                               choose(c);
                             }}
