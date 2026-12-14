@@ -5,9 +5,9 @@ import { join, resolve } from 'node:path';
 
 const BIN = resolve(__dirname, '../bin/replica-ui-guard.mjs');
 
-function run(dir: string): { code: number; out: string } {
+function run(dir: string, ...args: string[]): { code: number; out: string } {
   try {
-    const out = execFileSync(process.execPath, [BIN, dir], { encoding: 'utf8', stdio: 'pipe' });
+    const out = execFileSync(process.execPath, [BIN, ...args, dir], { encoding: 'utf8', stdio: 'pipe' });
     return { code: 0, out };
   } catch (e) {
     const err = e as { status: number; stderr: string };
@@ -69,4 +69,16 @@ describe('replica-ui-guard', () => {
     const dir = fixture({ 'src/node_modules/x.js': `${lt}select>`, 'src/dist/y.js': `${lt}details>` });
     expect(run(join(dir, 'src')).code).toBe(0);
   });
+});
+
+it('application policy rejects browser dialogs, native controls and styled DOM buttons', () => {
+  const dir = fixture({ 'bad.tsx': [
+    'window.confirm("Выйти?")', 'alert("Нет")', 'window.prompt("Имя")',
+    '<input />', '<button />', '<textarea />', '<dialog />', 'const A = styled.button', '<audio controls />',
+  ].join('\n') });
+  const result = run(dir, '--app');
+  expect(result.code).toBe(1);
+  for (let i = 1; i <= 9; i++) expect(result.out).toContain('bad.tsx:' + i);
+  const good = fixture({ 'app.tsx': '<Button />; <ButtonBase />; <Dialog />; <audio preload="none" />' });
+  expect(run(good, '--app').code).toBe(0);
 });

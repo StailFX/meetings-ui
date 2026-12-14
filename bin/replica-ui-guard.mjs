@@ -29,6 +29,14 @@ const JSX_RULES = RULES.map(rule => rule.re.source.startsWith('<')
   ? { ...rule, re: new RegExp(rule.re.source) }
   : rule);
 
+// The kit alone owns DOM primitives. Apps compose the public components instead.
+const APP_RULES = [
+  { id: 'primitive', re: /<(button|input|textarea|dialog|datalist)[\s>/]/, hint: 'используйте компоненты @replica/ui' },
+  { id: 'styled-control', re: /\bstyled\s*(?:\.\s*(?:button|input|textarea|select)\b|\(\s*['"](?:button|input|textarea|select)['"])/, hint: 'стилизуйте компонент кита' },
+  { id: 'native-dialog', re: /(?:^|[^\w$.])(?:(?:window|globalThis)\s*\.\s*)?(?:alert|confirm|prompt)\s*\(/, hint: 'используйте Dialog или Toast' },
+  { id: 'media-controls', re: /<(?:audio|video)\b[^>]*\scontrols\b/, hint: 'используйте плеер с кнопками кита' },
+];
+
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'coverage', '.git']);
 
 export function scanSource(text, rules = RULES) {
@@ -59,7 +67,7 @@ function walk(dir, exts, out) {
   return out;
 }
 
-export function runGuard(dirs, exts = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.html', '.vue']) {
+export function runGuard(dirs, exts = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.html', '.vue'], app = false) {
   const extSet = new Set(exts);
   const files = [];
   for (const d of dirs) {
@@ -75,7 +83,7 @@ export function runGuard(dirs, exts = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.c
   const problems = [];
   for (const f of files) {
     const rules = /\.(html|vue)$/i.test(f) ? RULES : JSX_RULES;
-    for (const hit of scanSource(readFileSync(f, 'utf8'), rules)) problems.push({ file: f, ...hit });
+    for (const hit of scanSource(readFileSync(f, 'utf8'), app ? [...rules, ...APP_RULES] : rules)) problems.push({ file: f, ...hit });
   }
   return { files: files.length, problems };
 }
@@ -92,15 +100,17 @@ const isMain = (() => {
 if (isMain) {
   const args = process.argv.slice(2);
   let exts;
+  let app = false;
   const dirs = [];
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--ext') exts = (args[++i] ?? '').split(',').filter(Boolean);
+    if (args[i] === '--app') app = true;
+    else if (args[i] === '--ext') exts = (args[++i] ?? '').split(',').filter(Boolean);
     else if (args[i] === '-h' || args[i] === '--help') {
-      console.log('replica-ui-guard [папки...] [--ext .ts,.tsx]');
+      console.log('replica-ui-guard [--app] [папки...] [--ext .ts,.tsx]');
       process.exit(0);
     } else dirs.push(args[i]);
   }
-  const { files, problems } = runGuard(dirs.length ? dirs : ['src'], exts);
+  const { files, problems } = runGuard(dirs.length ? dirs : ['src'], exts, app);
   if (problems.length) {
     console.error(`replica-ui-guard: найдено нативных контролов форм: ${problems.length}`);
     for (const p of problems) {
