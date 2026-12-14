@@ -70,4 +70,26 @@ describe('FileDropzone', () => {
     expect(matchesAccept({ name: 'a.ogg', type: 'audio/ogg' }, 'audio/*')).toBe(true);
     expect(matchesAccept({ name: 'a.txt', type: 'text/plain' }, 'audio/*,.wav')).toBe(false);
   });
+
+  it('inherits disabled from ancestor fieldset and blocks drop dynamically', () => {
+    const onFiles = jest.fn();
+    const view = render(
+      <fieldset disabled>
+        <FileDropzone onFiles={onFiles} label="Перетащите файл" />
+      </fieldset>,
+    );
+    const zone = screen.getByText('Перетащите файл').parentElement!;
+    expect(zone).toHaveAttribute('data-disabled', 'true');
+    fireEvent.drop(zone, { dataTransfer: { files: [file('a.mp3', 'audio/mpeg')] } });
+    expect(onFiles).not.toHaveBeenCalled();
+
+    view.rerender(
+      <fieldset disabled={false}>
+        <FileDropzone onFiles={onFiles} label="Перетащите файл" />
+      </fieldset>,
+    );
+    expect(zone).not.toHaveAttribute('data-disabled');
+    fireEvent.drop(zone, { dataTransfer: { files: [file('a.mp3', 'audio/mpeg')] } });
+    expect(onFiles).toHaveBeenCalledTimes(1);
+  });
 });

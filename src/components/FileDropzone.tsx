@@ -3,7 +3,7 @@ import { useId, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { tokens as t, transition } from '../tokens';
 import { UploadIcon } from '../icons';
 import { visuallyHidden } from '../styles';
-import { joinIds } from '../utils';
+import { joinIds, useFieldsetDisabled } from '../utils';
 import { Button } from './Button';
 import { ProgressBar } from './Progress';
 
@@ -133,11 +133,12 @@ export function FileDropzone({
 }: FileDropzoneProps) {
   const auto = useId();
   const baseId = id ?? `rdz-${auto}`;
+  const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const depth = useRef(0);
   const busy = typeof progress === 'number';
-  const inactive = disabled || busy;
+  const inactive = useFieldsetDisabled(rootRef, disabled) || busy;
 
   const autoHint = [
     accept ? `Форматы: ${accept.split(',').map((s) => s.trim()).join(', ')}` : null,
@@ -188,7 +189,7 @@ export function FileDropzone({
   };
 
   return (
-    <div className={className} css={{ display: 'grid', gap: 6 }}>
+    <div ref={rootRef} className={className} css={{ display: 'grid', gap: 6 }}>
       <div
         css={zoneCss}
         data-dragging={dragging || undefined}
