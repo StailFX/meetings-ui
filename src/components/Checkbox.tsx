@@ -1,8 +1,8 @@
 import { css } from '@emotion/react';
-import { useId, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { tokens as t, transition } from '../tokens';
 import { CheckIcon, MinusIcon } from '../icons';
-import { useControllableState } from '../utils';
+import { useControllableState, useFieldsetDisabled } from '../utils';
 
 export type CheckedState = boolean | 'mixed';
 
@@ -95,13 +95,15 @@ export function Checkbox({
   'aria-invalid': invalid,
 }: CheckboxProps) {
   const [state, setState] = useControllableState<CheckedState>(checked, defaultChecked);
+  const rootRef = useRef<HTMLSpanElement>(null);
+  const isDisabled = useFieldsetDisabled(rootRef, disabled);
   const auto = useId();
   const boxId = id ?? `rc-${auto}`;
   const labelId = `${boxId}-label`;
   const descId = description ? `${boxId}-desc` : undefined;
 
   const toggle = () => {
-    if (disabled) return;
+    if (isDisabled) return;
     const next = state !== true;
     setState(next);
     onChange?.(next);
@@ -117,13 +119,13 @@ export function Checkbox({
   };
 
   return (
-    <span css={rowCss} className={className} data-disabled={disabled || undefined} onClick={toggle}>
+    <span ref={rootRef} css={rowCss} className={className} data-disabled={isDisabled || undefined} onClick={toggle}>
       <span
         id={boxId}
         role="checkbox"
-        tabIndex={disabled ? -1 : 0}
+        tabIndex={isDisabled ? -1 : 0}
         aria-checked={state}
-        aria-disabled={disabled || undefined}
+        aria-disabled={isDisabled || undefined}
         aria-labelledby={labelId}
         aria-describedby={[descId, describedBy].filter(Boolean).join(' ') || undefined}
         aria-invalid={invalid || undefined}

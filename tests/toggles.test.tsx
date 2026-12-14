@@ -85,3 +85,65 @@ describe('Switch', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Checkbox and Switch inside disabled fieldset', () => {
+  it('inherit fieldset disabled dynamically for both control and label clicks', async () => {
+    const onCheck = jest.fn();
+    const onSwitch = jest.fn();
+    const view = render(
+      <fieldset disabled>
+        <Checkbox label="Подтвердить" onChange={onCheck} />
+        <Switch label="Уведомлять" onChange={onSwitch} />
+      </fieldset>,
+    );
+    const cb = screen.getByRole('checkbox', { name: 'Подтвердить' });
+    const sw = screen.getByRole('switch', { name: 'Уведомлять' });
+
+    expect(cb).toHaveAttribute('aria-disabled', 'true');
+    expect(cb).toHaveAttribute('tabindex', '-1');
+    expect(sw).toBeDisabled();
+    expect(sw.parentElement).toHaveAttribute('data-disabled', 'true');
+
+    await userEvent.click(cb);
+    await userEvent.click(screen.getByText('Подтвердить'));
+    await userEvent.click(sw);
+    await userEvent.click(screen.getByText('Уведомлять'));
+    expect(onCheck).not.toHaveBeenCalled();
+    expect(onSwitch).not.toHaveBeenCalled();
+
+    view.rerender(
+      <fieldset disabled={false}>
+        <Checkbox label="Подтвердить" onChange={onCheck} />
+        <Switch label="Уведомлять" onChange={onSwitch} />
+      </fieldset>,
+    );
+    expect(cb).not.toHaveAttribute('aria-disabled');
+    expect(cb).toHaveAttribute('tabindex', '0');
+    expect(sw).toBeEnabled();
+    await userEvent.click(screen.getByText('Подтвердить'));
+    await userEvent.click(screen.getByText('Уведомлять'));
+    expect(onCheck).toHaveBeenCalledWith(true);
+    expect(onSwitch).toHaveBeenCalledWith(true);
+  });
+
+  it('stay enabled inside the first direct legend child of a disabled fieldset', async () => {
+    const onCheck = jest.fn();
+    const onSwitch = jest.fn();
+    render(
+      <fieldset disabled>
+        <legend>
+          <Checkbox label="Разрешить" onChange={onCheck} />
+          <Switch label="Активен" onChange={onSwitch} />
+        </legend>
+      </fieldset>,
+    );
+    const cb = screen.getByRole('checkbox', { name: 'Разрешить' });
+    const sw = screen.getByRole('switch', { name: 'Активен' });
+    expect(cb).toHaveAttribute('tabindex', '0');
+    expect(sw).toBeEnabled();
+    await userEvent.click(screen.getByText('Разрешить'));
+    await userEvent.click(screen.getByText('Активен'));
+    expect(onCheck).toHaveBeenCalledWith(true);
+    expect(onSwitch).toHaveBeenCalledWith(true);
+  });
+});
