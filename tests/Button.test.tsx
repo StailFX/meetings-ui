@@ -109,3 +109,8 @@ it('ButtonBase preserves direct children, keyboard action and disabled semantics
   await userEvent.click(el);
   expect(onClick).toHaveBeenCalledTimes(2);
 });
+
+it('keeps an icon-only action centered without a spare text span', () => {
+  render(<Button iconLeft={<svg />} aria-label="Далее" />);
+  expect(screen.getByRole('button').childElementCount).toBe(1);
+});

@@ -196,7 +196,7 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
   const content = (
     <>
       {loading ? <Spinner size={size === 'sm' ? 14 : 16} /> : iconLeft}
-      <span>{children}</span>
+      {children != null && children !== false && children !== '' && <span>{children}</span>}
       {!loading && iconRight}
       {loading && (
         <span css={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>

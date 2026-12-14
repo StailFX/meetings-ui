@@ -27,6 +27,7 @@ export const PasswordField = forwardRef<HTMLInputElement, PasswordFieldProps>(fu
         <IconButton
           aria-label={visible ? toggleLabels.hide : toggleLabels.show}
           aria-pressed={visible}
+          onMouseDown={event => event.preventDefault()}
           disabled={disabled}
           onClick={() => setVisible((v) => !v)}
         >
