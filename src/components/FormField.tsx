@@ -101,7 +101,7 @@ export function FormField({ label, hint, error, required, hideLabel, id, classNa
         </p>
       )}
       {error && (
-        <p id={errorId} css={errorCss}>
+        <p id={errorId} aria-live="polite" css={errorCss}>
           {error}
         </p>
       )}

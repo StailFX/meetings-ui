@@ -100,3 +100,12 @@ it('offers a labelled clear action only for editable, nonempty search and restor
   view.rerender(<SearchField label="Поиск" value="Анна" onValueChange={jest.fn()} disabled />);
   expect(clear()).toBeNull();
 });
+
+it('keeps focus in password on a pointer toggle and announces errors', async () => {
+  render(<PasswordField label="Пароль" error="Неверный пароль" />);
+  const field = screen.getByLabelText('Пароль');
+  await userEvent.click(field);
+  await userEvent.click(screen.getByRole('button', { name: 'Показать пароль' }));
+  expect(field).toHaveFocus();
+  expect(screen.getByText('Неверный пароль')).toHaveAttribute('aria-live', 'polite');
+});
