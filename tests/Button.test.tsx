@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ActionPill, Button, ButtonBase } from '../src';
+import { ActionPill, Button, ButtonBase, TagInput, tokens } from '../src';
 
 describe('Button', () => {
   it('кликается мышью и клавиатурой', async () => {
@@ -113,4 +113,70 @@ it('ButtonBase preserves direct children, keyboard action and disabled semantics
 it('keeps an icon-only action centered without a spare text span', () => {
   render(<Button iconLeft={<svg />} aria-label="Далее" />);
   expect(screen.getByRole('button').childElementCount).toBe(1);
+});
+describe('Button and TagInput inside disabled fieldset', () => {
+  it('applies disabled visuals and blocks Button inside fieldset disabled, except first legend', async () => {
+    const onClick = jest.fn();
+    const onLegendClick = jest.fn();
+    const view = render(
+      <fieldset disabled>
+        <legend>
+          <Button onClick={onLegendClick}>В легенде</Button>
+        </legend>
+        <Button onClick={onClick}>Сохранить</Button>
+      </fieldset>,
+    );
+    const btn = screen.getByRole('button', { name: 'Сохранить' });
+    const legendBtn = screen.getByRole('button', { name: 'В легенде' });
+
+    expect(btn).toBeDisabled();
+    expect(btn).toHaveAttribute('aria-disabled', 'true');
+    expect(btn).toHaveStyle({ background: tokens.color.disabledBg, cursor: 'not-allowed' });
+    await userEvent.click(btn);
+    expect(onClick).not.toHaveBeenCalled();
+
+    expect(legendBtn).toBeEnabled();
+    expect(legendBtn).not.toHaveAttribute('aria-disabled');
+    await userEvent.click(legendBtn);
+    expect(onLegendClick).toHaveBeenCalledTimes(1);
+
+    view.rerender(
+      <fieldset disabled={false}>
+        <legend>
+          <Button onClick={onLegendClick}>В легенде</Button>
+        </legend>
+        <Button onClick={onClick}>Сохранить</Button>
+      </fieldset>,
+    );
+    expect(btn).toBeEnabled();
+    expect(btn).not.toHaveAttribute('aria-disabled');
+    await userEvent.click(btn);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks TagInput container aria-disabled and blocks mutations inside fieldset disabled', async () => {
+    const onChange = jest.fn();
+    const view = render(
+      <fieldset disabled>
+        <TagInput label="Участники" defaultValue={['Анна']} onChange={onChange} />
+      </fieldset>,
+    );
+    const input = screen.getByRole('textbox', { name: 'Участники' });
+    const box = input.parentElement!;
+    expect(input).toBeDisabled();
+    expect(box).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Удалить Анна' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Удалить Анна' }));
+    expect(onChange).not.toHaveBeenCalled();
+
+    view.rerender(
+      <fieldset disabled={false}>
+        <TagInput label="Участники" defaultValue={['Анна']} onChange={onChange} />
+      </fieldset>,
+    );
+    expect(input).toBeEnabled();
+    expect(box).not.toHaveAttribute('aria-disabled');
+    await userEvent.click(screen.getByRole('button', { name: 'Удалить Анна' }));
+    expect(onChange).toHaveBeenCalledWith([]);
+  });
 });

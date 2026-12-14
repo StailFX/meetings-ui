@@ -3,7 +3,7 @@ import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react
 import { tokens as t, transition } from '../tokens';
 import { controlCss } from '../styles';
 import { CloseIcon } from '../icons';
-import { useControllableState } from '../utils';
+import { useControllableState, useFieldsetDisabled } from '../utils';
 import { FormField, type FieldBaseProps } from './FormField';
 
 export interface TagInputProps extends FieldBaseProps {
@@ -126,9 +126,12 @@ export function TagInput({
   const [draft, setDraft] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const isDisabled = useFieldsetDisabled(rootRef, disabled);
 
   const add = (raw: string[]) => {
+    if (isDisabled) return null;
     let next = [...tags];
     let err: string | null = null;
     for (const r of raw) {
@@ -151,11 +154,13 @@ export function TagInput({
     return err;
   };
   const removeAt = (i: number) => {
+    if (isDisabled) return;
     setTags(tags.filter((_, k) => k !== i));
     inputRef.current?.focus();
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (isDisabled) return;
     if (e.key === 'Enter' || e.key === ',') {
       if (!draft.trim()) {
         if (e.key === ',') e.preventDefault();
@@ -182,11 +187,12 @@ export function TagInput({
     <FormField label={label} hint={hint} error={shownError} required={required} hideLabel={hideLabel} id={id} className={className}>
       {({ labelId: _l, ...field }) => (
         <div
+          ref={rootRef}
           css={[controlCss, boxCss]}
           data-focus-within={focused}
-          aria-disabled={disabled || undefined}
+          aria-disabled={isDisabled || undefined}
           aria-invalid={field['aria-invalid']}
-          onClick={() => inputRef.current?.focus()}
+          onClick={() => !isDisabled && inputRef.current?.focus()}
         >
           {tags.length > 0 && (
             <ul aria-label="Добавлено" css={{ display: 'contents', listStyle: 'none', margin: 0, padding: 0 }}>
@@ -197,7 +203,7 @@ export function TagInput({
                     type="button"
                     css={removeCss}
                     aria-label={removeLabel(tag)}
-                    disabled={disabled}
+                    disabled={isDisabled}
                     onClick={(e) => {
                       e.stopPropagation();
                       removeAt(i);
@@ -215,7 +221,7 @@ export function TagInput({
             type="text"
             css={inputCss}
             value={draft}
-            disabled={disabled}
+            disabled={isDisabled}
             placeholder={tags.length ? '' : placeholder}
             enterKeyHint="enter"
             onChange={(e) => {

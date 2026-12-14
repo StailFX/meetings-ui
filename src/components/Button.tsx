@@ -1,6 +1,7 @@
 import { css } from '@emotion/react';
 import {
   forwardRef,
+  useRef,
   type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
   type MouseEvent,
@@ -8,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { tokens as t, transition } from '../tokens';
+import { mergeRefs, useFieldsetDisabled } from '../utils';
 import { Spinner } from './Spinner';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -82,11 +84,11 @@ const variants: Record<ButtonVariant, ReturnType<typeof css>> = {
     background: ${t.color.pine};
     color: #fff;
     border-color: ${t.color.pine};
-    &:hover:not([aria-disabled='true']) {
+    &:hover:not(:disabled):not([aria-disabled='true']) {
       background: ${t.color.pineHover};
       border-color: ${t.color.pineHover};
     }
-    &:active:not([aria-disabled='true']) {
+    &:active:not(:disabled):not([aria-disabled='true']) {
       background: ${t.color.pineDeep};
     }
   `,
@@ -94,7 +96,7 @@ const variants: Record<ButtonVariant, ReturnType<typeof css>> = {
     background: ${t.color.surface};
     color: ${t.color.pine};
     border-color: ${t.color.lineStrong};
-    &:hover:not([aria-disabled='true']) {
+    &:hover:not(:disabled):not([aria-disabled='true']) {
       border-color: ${t.color.pine};
       background: ${t.color.surfaceSoft};
     }
@@ -103,7 +105,7 @@ const variants: Record<ButtonVariant, ReturnType<typeof css>> = {
     background: transparent;
     color: ${t.color.pine};
     border-color: transparent;
-    &:hover:not([aria-disabled='true']) {
+    &:hover:not(:disabled):not([aria-disabled='true']) {
       background: ${t.color.pineSoft};
     }
   `,
@@ -111,7 +113,7 @@ const variants: Record<ButtonVariant, ReturnType<typeof css>> = {
     background: ${t.color.coral};
     color: #fff;
     border-color: ${t.color.coral};
-    &:hover:not([aria-disabled='true']) {
+    &:hover:not(:disabled):not([aria-disabled='true']) {
       background: ${t.color.coralHover};
       border-color: ${t.color.coralHover};
     }
@@ -140,9 +142,10 @@ const baseCss = css`
     outline: 2px solid ${t.color.pine};
     outline-offset: 2px;
   }
-  &:active:not([aria-disabled='true']) {
+  &:active:not(:disabled):not([aria-disabled='true']) {
     transform: translateY(1px);
   }
+  &:disabled,
   &[aria-disabled='true'] {
     background: ${t.color.disabledBg};
     border-color: ${t.color.line};
@@ -191,7 +194,9 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
     as?: 'a' | 'button';
     [key: string]: unknown;
   };
-  const inactive = Boolean(disabled || loading);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const fieldsetDisabled = useFieldsetDisabled(buttonRef, rest.as === 'a' ? false : disabled);
+  const inactive = Boolean(disabled || loading || (rest.as !== 'a' && fieldsetDisabled));
   const styles = [baseCss, sizes[size], variants[variant], fullWidth && css({ width: '100%' })];
   const content = (
     <>
@@ -239,7 +244,7 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
   return (
     <ButtonBase
       {...(buttonRest as ButtonHTMLAttributes<HTMLButtonElement>)}
-      ref={ref as Ref<HTMLButtonElement>}
+      ref={mergeRefs(ref as Ref<HTMLButtonElement>, buttonRef)}
       type={type}
       aria-disabled={inactive || undefined}
       aria-busy={loading || undefined}
