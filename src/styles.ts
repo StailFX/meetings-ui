@@ -74,6 +74,12 @@ export const popoverCss = css`
   border-radius: ${t.radius.md};
   box-shadow: ${t.shadow.popover};
   font-family: ${t.font.sans};
+  &[popover] {
+    position: fixed;
+    min-width: 0;
+    color: ${t.color.ink};
+    margin: 0;
+  }
   animation: replica-pop-in ${motion.fast} ${motion.easing};
 
   &[data-placement='bottom'] {

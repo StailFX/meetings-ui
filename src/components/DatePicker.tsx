@@ -55,7 +55,7 @@ const dialogCss = css`
   ${popoverCss};
   width: min(296px, calc(100vw - 24px));
   @media (max-width: 900px), (max-height: 740px) {
-    && {
+    &&& {
       position: fixed;
       inset: calc(50dvh + var(--replica-sticky-height, 0px) / 2) auto auto 50%;
       translate: -50% -50%;
