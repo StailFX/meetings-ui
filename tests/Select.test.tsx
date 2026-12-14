@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Select, type SelectOption } from '../src';
+import { Combobox, Select, type SelectOption } from '../src';
 
 const options: SelectOption[] = [
   { value: 'live', label: 'GigaChat' },
@@ -112,4 +112,18 @@ describe('Select', () => {
     expect(cb).toHaveAttribute('aria-invalid', 'true');
     expect(cb).toHaveAccessibleDescription('Выберите способ');
   });
+});
+
+it.each([Select, Combobox])('closes the list and blocks selection when disabled mid-interaction', async Control => {
+  const onChange = jest.fn();
+  const view = render(<Control label="Кому" options={options} onChange={onChange} />);
+  const trigger = screen.getByRole('combobox');
+  await userEvent.click(trigger);
+  expect(screen.getByRole('listbox')).toBeVisible();
+  view.rerender(<Control label="Кому" options={options} disabled onChange={onChange} />);
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  expect(onChange).not.toHaveBeenCalled();
+  view.rerender(<Control label="Кому" options={options} onChange={onChange} />);
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
 });

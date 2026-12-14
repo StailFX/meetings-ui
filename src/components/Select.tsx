@@ -1,5 +1,5 @@
 import { css } from '@emotion/react';
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { tokens as t } from '../tokens';
 import { chevronCss, controlCss, listboxCss, optionCss } from '../styles';
 import { ChevronDown, CheckIcon } from '../icons';
@@ -72,6 +72,9 @@ export function Select<V extends string = string>({
     if (v !== null) onChange?.(v);
   });
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (disabled) setOpen(false);
+  }, [disabled]);
   const [active, setActive] = useState(-1);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
@@ -107,7 +110,7 @@ export function Select<V extends string = string>({
   };
   const commit = (i: number) => {
     const o = options[i];
-    if (!o || o.disabled) return;
+    if (disabled || !o || o.disabled) return;
     setSelected(o.value);
   };
   const close = () => setOpen(false);
@@ -218,7 +221,7 @@ export function Select<V extends string = string>({
               if (!rootRef.current?.contains(e.relatedTarget as Node | null)) close();
             }}
           >
-            <span id={`${field.id}-value`} css={[!selectedOption && placeholderCss, { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }]}>
+            <span id={`${field.id}-value`} css={[!selectedOption && placeholderCss, { minWidth: 0, overflowWrap: 'anywhere', whiteSpace: 'normal' }]}>
               {selectedOption ? selectedOption.label : placeholder}
             </span>
             <ChevronDown css={chevronCss} />

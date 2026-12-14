@@ -86,6 +86,15 @@ export function Combobox<V extends string = string>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedOption?.label]);
 
+  useEffect(() => {
+    if (disabled && open) {
+      setOpen(false);
+      setActive(-1);
+      setDirty(false);
+      setQuery(selectedOption?.label ?? '');
+    }
+  }, [disabled, open, selectedOption?.label]);
+
   const results = useMemo(
     () => (dirty ? options.filter((o) => filter(o, query)) : options).slice(0, maxResults),
     [options, filter, query, dirty, maxResults],
@@ -129,7 +138,7 @@ export function Combobox<V extends string = string>({
     if (idx >= 0) move(idx);
   };
   const commit = (o: ComboboxOption<V> | undefined) => {
-    if (!o || o.disabled) return;
+    if (disabled || !o || o.disabled) return;
     setSelected(o.value);
     setDirty(false);
     setQuery(o.label);
