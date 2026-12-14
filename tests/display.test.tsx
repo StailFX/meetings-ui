@@ -4,6 +4,9 @@ import userEvent from '@testing-library/user-event';
 import {
   Button,
   Dialog,
+  ConfirmDialog,
+  ReplicaMark,
+  Select,
   Disclosure,
   EmptyState,
   ErrorState,
@@ -316,4 +319,40 @@ describe('Skeleton, EmptyState, ErrorState', () => {
     rerender(<ErrorState onRetry={onRetry} retrying />);
     expect(screen.getByRole('button', { name: /Повторить/ })).toHaveAttribute('aria-busy', 'true');
   });
+});
+
+it('Escape dismisses the active menu before dismissing its dialog', async () => {
+  const close = jest.fn();
+  render(<Dialog open title="Назначение" onClose={close}>
+    <Select label="Кому" options={[{ value: 'a', label: 'Анна' }]} />
+  </Dialog>);
+  await userEvent.click(screen.getByRole('combobox'));
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('listbox')).toBeNull();
+  expect(close).not.toHaveBeenCalled();
+  await userEvent.keyboard('{Escape}');
+  expect(close).toHaveBeenCalledTimes(1);
+});
+
+it('destructive confirmations start on the safe action and never submit on cancellation', async () => {
+  const confirm = jest.fn();
+  const close = jest.fn();
+  render(<ConfirmDialog open title="Выйти?" confirmLabel="Выйти" onClose={close} onConfirm={confirm} />);
+  expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Выйти?');
+  expect(screen.getByRole('button', { name: 'Отмена' })).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+  expect(close).toHaveBeenCalledTimes(1);
+  expect(confirm).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Выйти' }));
+  expect(confirm).toHaveBeenCalledTimes(1);
+});
+
+it('uses one decorative mark on light and dark brand surfaces', () => {
+  const view = render(<ReplicaMark size={36} />);
+  const mark = view.container.querySelector('svg')!;
+  expect(mark).toHaveAttribute('aria-hidden', 'true');
+  expect(mark).toHaveAttribute('width', '36');
+  const shape = mark.innerHTML;
+  view.rerender(<ReplicaMark inverted size={30} />);
+  expect(view.container.querySelector('svg')!.innerHTML).toBe(shape);
 });

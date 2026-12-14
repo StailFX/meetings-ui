@@ -39,6 +39,25 @@ export const ButtonBase = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTM
   },
 );
 
+const iconCss = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: ${t.radius.sm};
+  color: ${t.color.muted};
+  @media (max-width: 900px), (pointer: coarse) { width: 44px; height: 44px; }
+  &:hover:not(:disabled) { background: ${t.color.pineSoft}; color: ${t.color.pine}; }
+  &:disabled { opacity: 0.55; }
+`;
+
+export const IconButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { 'aria-label': string }>(
+  function IconButton(props, ref) {
+    return <ButtonBase {...props} ref={ref} css={iconCss} />;
+  },
+);
+
 interface CommonProps {
   variant?: ButtonVariant;
   size?: ButtonSize;
