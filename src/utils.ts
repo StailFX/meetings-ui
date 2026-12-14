@@ -161,3 +161,58 @@ export function useTypeahead<T>(items: T[], getText: (item: T) => string, isDisa
 export function isPrintableKey(e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean }) {
   return e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
 }
+
+/**
+ * Проверка наследования `disabled` от предка `<fieldset disabled>` по HTML Living Standard:
+ * элементы внутри первого прямого `<legend>` отключённого fieldset не блокируются.
+ */
+export function isDisabledByFieldset(node: Element | null): boolean {
+  let cur: Element | null = node?.parentElement ?? null;
+  while (cur) {
+    if (cur.tagName === 'FIELDSET' && (cur as HTMLFieldSetElement).disabled) {
+      let firstLegend: Element | null = null;
+      for (let child = cur.firstElementChild; child; child = child.nextElementSibling) {
+        if (child.tagName === 'LEGEND') {
+          firstLegend = child;
+          break;
+        }
+      }
+      if (!firstLegend || !firstLegend.contains(node)) return true;
+    }
+    cur = cur.parentElement;
+  }
+  return false;
+}
+
+/** Отслеживает собственный `disabled` и динамическое наследование от `<fieldset disabled>`. */
+export function useFieldsetDisabled(ref: RefObject<HTMLElement | null>, disabled?: boolean): boolean {
+  const [inherited, setInherited] = useState(false);
+
+  useIsoLayoutEffect(() => {
+    if (disabled) {
+      setInherited(false);
+      return;
+    }
+    const el = ref.current;
+    if (el) setInherited(isDisabledByFieldset(el));
+  });
+
+  useEffect(() => {
+    if (disabled) return;
+    const el = ref.current;
+    if (!el || typeof MutationObserver === 'undefined') return;
+    const fieldsets: HTMLElement[] = [];
+    for (let cur = el.parentElement; cur; cur = cur.parentElement) {
+      if (cur.tagName === 'FIELDSET') fieldsets.push(cur);
+    }
+    if (!fieldsets.length) return;
+    const sync = () => setInherited(isDisabledByFieldset(el));
+    const observer = new MutationObserver(sync);
+    for (const fs of fieldsets) {
+      observer.observe(fs, { attributes: true, attributeFilter: ['disabled'], childList: true });
+    }
+    return () => observer.disconnect();
+  }, [ref, disabled]);
+
+  return Boolean(disabled) || inherited;
+}

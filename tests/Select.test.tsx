@@ -150,3 +150,79 @@ it('updates popover direction when the viewport is resized', async () => {
   expect(screen.getByRole('listbox')).toHaveAttribute('data-placement', 'top');
   box.mockRestore();
 });
+
+describe('Select inside disabled fieldset', () => {
+  it('inherits disabled from ancestor fieldset, closes dynamically, and unlocks when enabled', async () => {
+    const onChange = jest.fn();
+    const view = render(
+      <fieldset disabled>
+        <Select label="Способ" options={options} onChange={onChange} />
+      </fieldset>,
+    );
+    const cb = screen.getByRole('combobox', { name: 'Способ' });
+    expect(cb).toHaveAttribute('aria-disabled', 'true');
+    expect(cb).toHaveAttribute('tabindex', '-1');
+    await userEvent.click(cb);
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+
+    view.rerender(
+      <fieldset disabled={false}>
+        <Select label="Способ" options={options} onChange={onChange} />
+      </fieldset>,
+    );
+    expect(cb).not.toHaveAttribute('aria-disabled');
+    expect(cb).toHaveAttribute('tabindex', '0');
+    await userEvent.click(cb);
+    expect(screen.getByRole('listbox')).toBeVisible();
+
+    view.rerender(
+      <fieldset disabled>
+        <Select label="Способ" options={options} onChange={onChange} />
+      </fieldset>,
+    );
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(cb).toHaveAttribute('aria-disabled', 'true');
+    expect(cb).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('stays enabled inside the first direct legend child, but disabled in a second legend or nested div legend', async () => {
+    const onLegendChange = jest.fn();
+    const onSecondLegendChange = jest.fn();
+    const onWrappedLegendChange = jest.fn();
+    render(
+      <fieldset disabled>
+        <legend>
+          <Select label="В первой легенде" options={options} onChange={onLegendChange} />
+        </legend>
+        <legend>
+          <Select label="Во второй легенде" options={options} onChange={onSecondLegendChange} />
+        </legend>
+        <div>
+          <legend>
+            <Select label="Внутри div" options={options} onChange={onWrappedLegendChange} />
+          </legend>
+        </div>
+      </fieldset>,
+    );
+    const first = screen.getByRole('combobox', { name: 'В первой легенде' });
+    const second = screen.getByRole('combobox', { name: 'Во второй легенде' });
+    const wrapped = screen.getByRole('combobox', { name: 'Внутри div' });
+
+    expect(first).not.toHaveAttribute('aria-disabled');
+    expect(first).toHaveAttribute('tabindex', '0');
+    await userEvent.click(first);
+    await userEvent.click(screen.getByRole('option', { name: 'Вручную' }));
+    expect(onLegendChange).toHaveBeenCalledWith('manual');
+
+    expect(second).toHaveAttribute('aria-disabled', 'true');
+    expect(second).toHaveAttribute('tabindex', '-1');
+    await userEvent.click(second);
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    expect(wrapped).toHaveAttribute('aria-disabled', 'true');
+    expect(wrapped).toHaveAttribute('tabindex', '-1');
+    await userEvent.click(wrapped);
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+});
