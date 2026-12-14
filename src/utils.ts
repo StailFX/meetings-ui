@@ -73,11 +73,33 @@ export function usePopoverPlacement(
   const [placement, setPlacement] = useState<'bottom' | 'top'>('bottom');
   useIsoLayoutEffect(() => {
     if (!open || !anchor.current || typeof window === 'undefined') return;
-    const rect = anchor.current.getBoundingClientRect();
-    const below = window.innerHeight - rect.bottom;
-    const above = rect.top;
-    setPlacement(below < estimatedHeight && above > below ? 'top' : 'bottom');
-  }, [open]);
+    const trigger = anchor.current;
+    const container = trigger.parentElement;
+    const viewport = window.visualViewport;
+    const update = () => {
+      const rect = trigger.getBoundingClientRect();
+      const top = viewport?.offsetTop ?? 0;
+      const inset = parseFloat(getComputedStyle(trigger).getPropertyValue('--replica-sticky-height')) || 0;
+      const below = top + (viewport?.height ?? window.innerHeight) - rect.bottom;
+      const above = rect.top - Math.max(top, inset);
+      const flip = below < estimatedHeight && above > below;
+      setPlacement(flip ? 'top' : 'bottom');
+      const space = Math.max(80, Math.floor(flip ? above : below) - 12);
+      container?.style.setProperty('--replica-list-space', `${space}px`);
+    };
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, { passive: true });
+    viewport?.addEventListener('resize', update);
+    viewport?.addEventListener('scroll', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update);
+      viewport?.removeEventListener('resize', update);
+      viewport?.removeEventListener('scroll', update);
+      container?.style.removeProperty('--replica-list-space');
+    };
+  }, [open, anchor, estimatedHeight]);
   return placement;
 }
 

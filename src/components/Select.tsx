@@ -186,7 +186,6 @@ export function Select<V extends string = string>({
         close();
         break;
       case 'Tab':
-        commit(active);
         close();
         break;
       default:

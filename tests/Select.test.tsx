@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Combobox, Select, type SelectOption } from '../src';
 
@@ -126,4 +126,27 @@ it.each([Select, Combobox])('closes the list and blocks selection when disabled 
   expect(onChange).not.toHaveBeenCalled();
   view.rerender(<Control label="Кому" options={options} onChange={onChange} />);
   expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+});
+
+it('does not silently assign a highlighted person on Tab', async () => {
+  const onChange = jest.fn();
+  render(<Select label="Кому" options={options} onChange={onChange} />);
+  await userEvent.click(screen.getByRole('combobox'));
+  await userEvent.keyboard('{ArrowDown}');
+  await userEvent.tab();
+  expect(onChange).not.toHaveBeenCalled();
+  expect(screen.queryByRole('listbox')).toBeNull();
+});
+
+it('updates popover direction when the viewport is resized', async () => {
+  render(<Select label="Кому" options={options} />);
+  const trigger = screen.getByRole('combobox');
+  const box = jest.spyOn(trigger, 'getBoundingClientRect');
+  box.mockReturnValue({ top: 4, bottom: 48 } as DOMRect);
+  await userEvent.click(trigger);
+  expect(screen.getByRole('listbox')).toHaveAttribute('data-placement', 'bottom');
+  box.mockReturnValue({ top: window.innerHeight - 60, bottom: window.innerHeight - 16 } as DOMRect);
+  fireEvent(window, new Event('resize'));
+  expect(screen.getByRole('listbox')).toHaveAttribute('data-placement', 'top');
+  box.mockRestore();
 });
