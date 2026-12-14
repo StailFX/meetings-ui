@@ -169,6 +169,44 @@ describe('Tabs', () => {
     await userEvent.click(screen.getByRole('tab', { name: /Поручения/ }));
     expect(screen.getByRole('tabpanel')).toHaveTextContent('Панель B');
   });
+
+  it('сохраняет достижимость с клавиатуры, если активная вкладка disabled или удалена', async () => {
+    const { rerender } = render(<Tabs aria-label="Разделы" items={items} value="c" />);
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs[2]).toBeDisabled();
+    expect(tabs[2]).toHaveAttribute('tabindex', '-1');
+    expect(tabs[0]).toHaveAttribute('tabindex', '0');
+    await userEvent.tab();
+    expect(tabs[0]).toHaveFocus();
+
+    rerender(
+      <Tabs
+        aria-label="Разделы"
+        items={[
+          { value: 'a', label: 'Протокол', content: 'Панель A', disabled: true },
+          { value: 'b', label: 'Поручения', content: 'Панель B' },
+        ]}
+        value="a"
+      />,
+    );
+    const updated = screen.getAllByRole('tab');
+    expect(updated[0]).toHaveAttribute('tabindex', '-1');
+    expect(updated[1]).toHaveAttribute('tabindex', '0');
+
+    rerender(
+      <Tabs
+        aria-label="Разделы"
+        items={[
+          { value: 'b', label: 'Поручения', content: 'Панель B' },
+          { value: 'd', label: 'Вопросы', content: 'Панель D' },
+        ]}
+        value="removed"
+      />,
+    );
+    const afterRemove = screen.getAllByRole('tab');
+    expect(afterRemove[0]).toHaveAttribute('tabindex', '0');
+    expect(afterRemove[1]).toHaveAttribute('tabindex', '-1');
+  });
 });
 
 describe('Dialog', () => {

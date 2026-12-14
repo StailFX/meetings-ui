@@ -115,7 +115,10 @@ export function Tabs<V extends string = string>({
   const tabId = (i: number) => `${uid}-tab-${i}`;
   const panelId = (i: number) => `${uid}-panel-${i}`;
 
+  const tabbableValue = items.some((i) => i.value === current && !i.disabled) ? current : firstEnabled;
+
   const focusAt = (i: number) => {
+    if (!items[i] || items[i].disabled) return;
     refs.current[i]?.focus();
     if (activation === 'automatic') setCurrent(items[i].value);
   };
@@ -155,7 +158,7 @@ export function Tabs<V extends string = string>({
               role="tab"
               aria-selected={selected}
               aria-controls={panelId(i)}
-              tabIndex={selected ? 0 : -1}
+              tabIndex={!item.disabled && item.value === tabbableValue ? 0 : -1}
               disabled={item.disabled}
               css={tabCss}
               onClick={() => setCurrent(item.value)}
