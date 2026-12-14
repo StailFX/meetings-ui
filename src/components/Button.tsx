@@ -1,6 +1,7 @@
 import { css } from '@emotion/react';
 import {
   forwardRef,
+  useRef,
   type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
   type MouseEvent,
@@ -8,10 +9,56 @@ import {
   type ReactNode,
 } from 'react';
 import { tokens as t, transition } from '../tokens';
+import { mergeRefs, useFieldsetDisabled } from '../utils';
 import { Spinner } from './Spinner';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md';
+
+const surfaceCss = css`
+  appearance: none;
+  box-sizing: border-box;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+
+  &:disabled, &[aria-disabled='true'] { cursor: not-allowed; }
+  &:focus-visible { outline: 2px solid ${t.color.pine}; outline-offset: 2px; }
+  @media (forced-colors: active) {
+    &:focus-visible { outline-color: Highlight; }
+  }
+`;
+
+/** Для составных контролов с собственной раскладкой содержимого, например дней календаря. */
+export const ButtonBase = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(
+  function ButtonBase({ type = 'button', ...props }, ref) {
+    return <button type={type} {...props} ref={ref} css={surfaceCss} />;
+  },
+);
+
+const iconCss = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: ${t.radius.sm};
+  color: ${t.color.muted};
+  @media (max-width: 900px), (pointer: coarse) { width: 44px; height: 44px; }
+  &:hover:not(:disabled) { background: ${t.color.pineSoft}; color: ${t.color.pine}; }
+  &:disabled { opacity: 0.55; }
+`;
+
+export const IconButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { 'aria-label': string }>(
+  function IconButton(props, ref) {
+    return <ButtonBase {...props} ref={ref} css={iconCss} />;
+  },
+);
 
 interface CommonProps {
   variant?: ButtonVariant;
@@ -37,11 +84,11 @@ const variants: Record<ButtonVariant, ReturnType<typeof css>> = {
     background: ${t.color.pine};
     color: #fff;
     border-color: ${t.color.pine};
-    &:hover:not([aria-disabled='true']) {
+    &:hover:not(:disabled):not([aria-disabled='true']) {
       background: ${t.color.pineHover};
       border-color: ${t.color.pineHover};
     }
-    &:active:not([aria-disabled='true']) {
+    &:active:not(:disabled):not([aria-disabled='true']) {
       background: ${t.color.pineDeep};
     }
   `,
@@ -49,7 +96,7 @@ const variants: Record<ButtonVariant, ReturnType<typeof css>> = {
     background: ${t.color.surface};
     color: ${t.color.pine};
     border-color: ${t.color.lineStrong};
-    &:hover:not([aria-disabled='true']) {
+    &:hover:not(:disabled):not([aria-disabled='true']) {
       border-color: ${t.color.pine};
       background: ${t.color.surfaceSoft};
     }
@@ -58,7 +105,7 @@ const variants: Record<ButtonVariant, ReturnType<typeof css>> = {
     background: transparent;
     color: ${t.color.pine};
     border-color: transparent;
-    &:hover:not([aria-disabled='true']) {
+    &:hover:not(:disabled):not([aria-disabled='true']) {
       background: ${t.color.pineSoft};
     }
   `,
@@ -66,7 +113,7 @@ const variants: Record<ButtonVariant, ReturnType<typeof css>> = {
     background: ${t.color.coral};
     color: #fff;
     border-color: ${t.color.coral};
-    &:hover:not([aria-disabled='true']) {
+    &:hover:not(:disabled):not([aria-disabled='true']) {
       background: ${t.color.coralHover};
       border-color: ${t.color.coralHover};
     }
@@ -95,9 +142,10 @@ const baseCss = css`
     outline: 2px solid ${t.color.pine};
     outline-offset: 2px;
   }
-  &:active:not([aria-disabled='true']) {
+  &:active:not(:disabled):not([aria-disabled='true']) {
     transform: translateY(1px);
   }
+  &:disabled,
   &[aria-disabled='true'] {
     background: ${t.color.disabledBg};
     border-color: ${t.color.line};
@@ -146,12 +194,14 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
     as?: 'a' | 'button';
     [key: string]: unknown;
   };
-  const inactive = Boolean(disabled || loading);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const fieldsetDisabled = useFieldsetDisabled(buttonRef, rest.as === 'a' ? false : disabled);
+  const inactive = Boolean(disabled || loading || (rest.as !== 'a' && fieldsetDisabled));
   const styles = [baseCss, sizes[size], variants[variant], fullWidth && css({ width: '100%' })];
   const content = (
     <>
       {loading ? <Spinner size={size === 'sm' ? 14 : 16} /> : iconLeft}
-      <span>{children}</span>
+      {children != null && children !== false && children !== '' && <span>{children}</span>}
       {!loading && iconRight}
       {loading && (
         <span css={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
@@ -192,9 +242,9 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
     unknown
   >;
   return (
-    <button
+    <ButtonBase
       {...(buttonRest as ButtonHTMLAttributes<HTMLButtonElement>)}
-      ref={ref as Ref<HTMLButtonElement>}
+      ref={mergeRefs(ref as Ref<HTMLButtonElement>, buttonRef)}
       type={type}
       aria-disabled={inactive || undefined}
       aria-busy={loading || undefined}
@@ -202,6 +252,6 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
       onClick={handleClick}
     >
       {content}
-    </button>
+    </ButtonBase>
   );
 });

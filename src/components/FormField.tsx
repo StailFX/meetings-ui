@@ -28,6 +28,8 @@ export interface FormFieldProps {
 
 const wrapCss = css`
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 6px;
   min-width: 0;
   font-family: ${t.font.sans};
@@ -99,7 +101,7 @@ export function FormField({ label, hint, error, required, hideLabel, id, classNa
         </p>
       )}
       {error && (
-        <p id={errorId} css={errorCss}>
+        <p id={errorId} aria-live="polite" css={errorCss}>
           {error}
         </p>
       )}

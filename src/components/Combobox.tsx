@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type R
 import { tokens as t } from '../tokens';
 import { chevronCss, controlCss, listboxCss, optionCss } from '../styles';
 import { ChevronDown, CheckIcon } from '../icons';
-import { useControllableState, useOutsideClick, usePopoverPlacement } from '../utils';
+import { useControllableState, useFieldsetDisabled, useOutsideClick, usePopoverPlacement } from '../utils';
 import { FormField, type FieldBaseProps } from './FormField';
 
 export interface ComboboxOption<V extends string = string> {
@@ -54,7 +54,7 @@ export function Combobox<V extends string = string>({
   defaultValue = null,
   onChange,
   placeholder = 'Начните вводить',
-  disabled,
+  disabled: disabledProp,
   name,
   emptyText = 'Ничего не найдено',
   filter = defaultComboboxFilter,
@@ -78,13 +78,31 @@ export function Combobox<V extends string = string>({
   const [active, setActive] = useState(-1);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const disabled = useFieldsetDisabled(rootRef, disabledProp);
   const listId = `${useId()}-listbox`;
   const placement = usePopoverPlacement(inputRef, open, 290);
 
+  const prevValueRef = useRef(value);
   useEffect(() => {
+    if (value !== undefined && value !== prevValueRef.current) {
+      prevValueRef.current = value;
+      setDirty(false);
+      setQuery(selectedOption?.label ?? '');
+      return;
+    }
+    prevValueRef.current = value;
     if (!dirty) setQuery(selectedOption?.label ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedOption?.label]);
+  }, [value, selectedOption?.label]);
+
+  useEffect(() => {
+    if (disabled && open) {
+      setOpen(false);
+      setActive(-1);
+      setDirty(false);
+      setQuery(selectedOption?.label ?? '');
+    }
+  }, [disabled, open, selectedOption?.label]);
 
   const results = useMemo(
     () => (dirty ? options.filter((o) => filter(o, query)) : options).slice(0, maxResults),
@@ -122,14 +140,15 @@ export function Combobox<V extends string = string>({
     }
     return -1;
   };
-  const openList = () => {
+  const openList = (fallback?: number) => {
     if (disabled) return;
     setOpen(true);
-    const idx = results.findIndex((o) => o.value === selected);
-    if (idx >= 0) move(idx);
+    const idx = results.findIndex((o) => o.value === selected && !o.disabled);
+    const target = idx >= 0 ? idx : fallback;
+    if (target != null && target >= 0) move(target);
   };
   const commit = (o: ComboboxOption<V> | undefined) => {
-    if (!o || o.disabled) return;
+    if (disabled || !o || o.disabled) return;
     setSelected(o.value);
     setDirty(false);
     setQuery(o.label);
@@ -141,20 +160,24 @@ export function Combobox<V extends string = string>({
       case 'ArrowDown':
         e.preventDefault();
         if (!open) {
-          openList();
-          if (e.altKey) return;
+          openList(e.altKey ? undefined : step(-1, 1));
+          return;
         }
-        move(step(open ? active : -1, 1));
+        move(step(active, 1));
         break;
       case 'ArrowUp':
         e.preventDefault();
-        if (!open) openList();
+        if (!open) {
+          openList(step(results.length, -1));
+          return;
+        }
         move(step(active < 0 ? results.length : active, -1));
         break;
       case 'Enter':
-        if (open && active >= 0) {
+        if (open) {
           e.preventDefault();
-          commit(results[active]);
+          const targetIndex = active >= 0 ? active : dirty ? step(-1, 1) : -1;
+          if (targetIndex >= 0) commit(results[targetIndex]);
         }
         break;
       case 'Escape':
@@ -178,7 +201,7 @@ export function Combobox<V extends string = string>({
 
   return (
     <FormField label={label} hint={hint} error={error} required={required} hideLabel={hideLabel} id={id} className={className}>
-      {({ labelId: _l, ...field }) => (
+      {({ labelId, ...field }) => (
         <div ref={rootRef} css={{ position: 'relative' }}>
           <input
             {...field}
@@ -218,7 +241,13 @@ export function Combobox<V extends string = string>({
           </span>
           {open && (
             <div data-placement={placement} css={[listboxCss, { padding: 0 }]}>
-              <ul role="listbox" id={listId} aria-label={typeof label === 'string' ? label : ariaLabel} css={{ listStyle: 'none', margin: 0, padding: 6 }}>
+              <ul
+                role="listbox"
+                id={listId}
+                aria-labelledby={label != null ? labelId : undefined}
+                aria-label={label == null ? ariaLabel : undefined}
+                css={{ listStyle: 'none', margin: 0, padding: 6 }}
+              >
                 {results.map((o, i) => (
                   <li
                     key={o.value}

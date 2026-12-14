@@ -2,6 +2,7 @@ import { css, keyframes } from '@emotion/react';
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { tokens as t, motion } from '../tokens';
+import { Button, IconButton } from './Button';
 import { CloseIcon } from '../icons';
 
 export interface DialogProps {
@@ -44,7 +45,11 @@ const panelCss = css`
   flex-direction: column;
   box-sizing: border-box;
   width: 100%;
+  min-width: 0;
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-wrap: anywhere;
+  @media (max-height: 480px) { && { overflow-y: auto; display: block; } }
   overflow: hidden;
   border-radius: ${t.radius.xl};
   background: ${t.color.surface};
@@ -82,30 +87,14 @@ const footCss = css`
   gap: 8px;
   padding: 14px 22px 18px;
   border-top: 1px solid ${t.color.line};
+  @media (max-width: 480px) {
+    > button { flex: 1 1 100%; min-width: 0; white-space: normal; }
+  }
 `;
 const closeCss = css`
   position: absolute;
-  top: 14px;
-  right: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: ${t.radius.sm};
-  background: transparent;
-  color: ${t.color.muted};
-  cursor: pointer;
-  &:hover {
-    background: ${t.color.pineSoft};
-    color: ${t.color.pine};
-  }
-  &:focus-visible {
-    outline: 2px solid ${t.color.pine};
-    outline-offset: 1px;
-  }
+  top: 8px;
+  right: 8px;
 `;
 
 /** Модальный диалог (APG Dialog Modal): focus trap, Esc, возврат фокуса, блокировка прокрутки. */
@@ -144,11 +133,13 @@ export function Dialog({
     const { body } = document;
     const prevOverflow = body.style.overflow;
     const prevPadding = body.style.paddingRight;
-    const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+    const widthBeforeLock = document.documentElement.clientWidth;
     body.style.overflow = 'hidden';
-    if (scrollbar > 0) body.style.paddingRight = `${scrollbar}px`;
+    const delta = document.documentElement.clientWidth - widthBeforeLock;
+    if (delta > 0) body.style.paddingRight = `${parseFloat(getComputedStyle(body).paddingRight || '0') + delta}px`;
 
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
         onCloseRef.current();
@@ -175,9 +166,9 @@ export function Dialog({
         first.focus();
       }
     };
-    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('keydown', onKey);
       body.style.overflow = prevOverflow;
       body.style.paddingRight = prevPadding;
       if (previous && typeof previous.focus === 'function') previous.focus();
@@ -208,9 +199,9 @@ export function Dialog({
           <h2 id={titleId}>{title}</h2>
           {description && <p id={descId}>{description}</p>}
         </div>
-        <button type="button" css={closeCss} aria-label={closeLabel} onClick={onClose}>
+        <IconButton css={closeCss} aria-label={closeLabel} onClick={onClose}>
           <CloseIcon />
-        </button>
+        </IconButton>
         {children != null && (
           <div css={bodyCss} data-dialog-body="">
             {children}
@@ -220,5 +211,28 @@ export function Dialog({
       </div>
     </div>,
     document.body,
+  );
+}
+
+export interface ConfirmDialogProps extends Pick<DialogProps, 'open' | 'title' | 'description' | 'onClose'> {
+  confirmLabel: string;
+  cancelLabel?: string;
+  disabled?: boolean;
+  onConfirm: () => void;
+}
+
+/** Опасное действие всегда требует явного выбора, начальный фокус — на отмене. */
+export function ConfirmDialog({ confirmLabel, cancelLabel = 'Отмена', onConfirm, disabled, ...props }: ConfirmDialogProps) {
+  return (
+    <Dialog
+      {...props}
+      role="alertdialog"
+      footer={
+        <>
+          <Button data-autofocus variant="secondary" onClick={props.onClose}>{cancelLabel}</Button>
+          <Button variant="danger" disabled={disabled} onClick={onConfirm}>{confirmLabel}</Button>
+        </>
+      }
+    />
   );
 }

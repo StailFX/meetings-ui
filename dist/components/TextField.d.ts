@@ -11,3 +11,10 @@ export interface TextFieldProps extends FieldBaseProps, Omit<InputHTMLAttributes
     startAdornment?: ReactNode;
 }
 export declare const TextField: import("react").ForwardRefExoticComponent<TextFieldProps & import("react").RefAttributes<HTMLInputElement>>;
+export interface SearchFieldProps extends Omit<TextFieldProps, 'type' | 'defaultValue' | 'value' | 'onValueChange' | 'onChange' | 'endAdornment'> {
+    value: string;
+    onValueChange: (value: string) => void;
+    clearLabel?: string;
+}
+/** Поиск с единым действием очистки и возвратом фокуса к строке. */
+export declare function SearchField({ value, onValueChange, clearLabel, ...props }: SearchFieldProps): import("@emotion/react/jsx-runtime").JSX.Element;

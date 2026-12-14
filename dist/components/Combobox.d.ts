@@ -26,4 +26,4 @@ export interface ComboboxProps<V extends string = string> extends FieldBaseProps
 }
 export declare function defaultComboboxFilter<V extends string>(o: ComboboxOption<V>, q: string): boolean;
 /** Редактируемый combobox со списком (APG «list autocomplete»): поиск по вводу, выбор только из списка. */
-export declare function Combobox<V extends string = string>({ options, value, defaultValue, onChange, placeholder, disabled, name, emptyText, filter, maxResults, label, hint, error, required, hideLabel, id, className, 'aria-label': ariaLabel, }: ComboboxProps<V>): import("@emotion/react/jsx-runtime").JSX.Element;
+export declare function Combobox<V extends string = string>({ options, value, defaultValue, onChange, placeholder, disabled: disabledProp, name, emptyText, filter, maxResults, label, hint, error, required, hideLabel, id, className, 'aria-label': ariaLabel, }: ComboboxProps<V>): import("@emotion/react/jsx-runtime").JSX.Element;

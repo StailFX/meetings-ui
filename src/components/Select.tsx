@@ -1,9 +1,9 @@
 import { css } from '@emotion/react';
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { tokens as t } from '../tokens';
 import { chevronCss, controlCss, listboxCss, optionCss } from '../styles';
 import { ChevronDown, CheckIcon } from '../icons';
-import { isPrintableKey, useControllableState, useOutsideClick, usePopoverPlacement, useTypeahead } from '../utils';
+import { isPrintableKey, useControllableState, useFieldsetDisabled, useOutsideClick, usePopoverPlacement, useTypeahead } from '../utils';
 import { FormField, type FieldBaseProps } from './FormField';
 
 export interface SelectOption<V extends string = string> {
@@ -71,10 +71,14 @@ export function Select<V extends string = string>({
   const [selected, setSelected] = useControllableState<V | null>(value, defaultValue, (v) => {
     if (v !== null) onChange?.(v);
   });
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(-1);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
+  const isDisabled = useFieldsetDisabled(rootRef, disabled);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (isDisabled) setOpen(false);
+  }, [isDisabled]);
+  const [active, setActive] = useState(-1);
   const listId = `${useId()}-listbox`;
   const placement = usePopoverPlacement(triggerRef, open, 290);
   const typeahead = useTypeahead(options as SelectOption<V>[], (o) => o.label, (o) => Boolean(o.disabled));
@@ -100,20 +104,20 @@ export function Select<V extends string = string>({
   const last = () => enabledIndex(options.length - 1, -1);
 
   const openList = (at?: number) => {
-    if (disabled) return;
+    if (isDisabled) return;
     setOpen(true);
     const i = at ?? (selectedIndex >= 0 ? selectedIndex : first());
     move(i);
   };
   const commit = (i: number) => {
     const o = options[i];
-    if (!o || o.disabled) return;
+    if (isDisabled || !o || o.disabled) return;
     setSelected(o.value);
   };
   const close = () => setOpen(false);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (disabled) return;
+    if (isDisabled) return;
     const k = e.key;
     if (!open) {
       if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(k)) {
@@ -183,7 +187,6 @@ export function Select<V extends string = string>({
         close();
         break;
       case 'Tab':
-        commit(active);
         close();
         break;
       default:
@@ -203,13 +206,13 @@ export function Select<V extends string = string>({
             {...field}
             ref={triggerRef}
             role="combobox"
-            tabIndex={disabled ? -1 : 0}
+            tabIndex={isDisabled ? -1 : 0}
             aria-controls={listId}
             aria-expanded={open}
             aria-haspopup="listbox"
             aria-labelledby={label != null ? labelId : undefined}
             aria-label={label == null ? ariaLabel : undefined}
-            aria-disabled={disabled || undefined}
+            aria-disabled={isDisabled || undefined}
             aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
             css={[controlCss, triggerCss, size === 'sm' && { minHeight: t.control.heightSm, padding: '5px 10px' }]}
             onClick={() => (open ? close() : openList())}
@@ -218,7 +221,7 @@ export function Select<V extends string = string>({
               if (!rootRef.current?.contains(e.relatedTarget as Node | null)) close();
             }}
           >
-            <span id={`${field.id}-value`} css={[!selectedOption && placeholderCss, { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }]}>
+            <span id={`${field.id}-value`} css={[!selectedOption && placeholderCss, { minWidth: 0, overflowWrap: 'anywhere', whiteSpace: 'normal' }]}>
               {selectedOption ? selectedOption.label : placeholder}
             </span>
             <ChevronDown css={chevronCss} />

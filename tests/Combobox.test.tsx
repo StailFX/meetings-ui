@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Combobox, getTimeZoneOptions, formatUtcOffset, timeZoneOffsetMinutes } from '../src';
@@ -79,6 +79,66 @@ describe('Combobox', () => {
   it('disabled', () => {
     render(<Combobox label="Пояс" options={zones} disabled />);
     expect(screen.getByRole('combobox')).toBeDisabled();
+  });
+
+  it('ArrowDown и ArrowUp при закрытом списке с выбранным значением открывают на текущем, а не на первом', async () => {
+    render(<Combobox label="Пояс" options={zones} defaultValue="Asia/Novosibirsk" />);
+    const input = screen.getByRole('combobox');
+    input.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    const opts = screen.getAllByRole('option');
+    expect(input).toHaveAttribute('aria-activedescendant', opts[2].id);
+    await userEvent.keyboard('{ArrowDown}');
+    expect(input).toHaveAttribute('aria-activedescendant', opts[3].id);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.keyboard('{ArrowUp}');
+    expect(input).toHaveAttribute('aria-activedescendant', screen.getAllByRole('option')[2].id);
+  });
+
+  it('Enter после ввода фильтра выбирает первый подходящий вариант и не отправляет форму', async () => {
+    const onChange = jest.fn();
+    const onSubmit = jest.fn((e: FormEvent) => e.preventDefault());
+    render(
+      <form onSubmit={onSubmit}>
+        <Combobox label="Пояс" options={zones} defaultValue="Europe/Moscow" onChange={onChange} />
+        <button type="submit">Сохранить</button>
+      </form>,
+    );
+    const input = screen.getByRole('combobox');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'екат');
+    await userEvent.keyboard('{Enter}');
+    expect(onChange).toHaveBeenCalledWith('Asia/Yekaterinburg');
+    expect(input).toHaveValue('Asia/Yekaterinburg (UTC+05:00)');
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    // Enter при пустом результате фильтра тоже не отправляет форму
+    await userEvent.clear(input);
+    await userEvent.type(input, 'zzz');
+    await userEvent.keyboard('{Enter}');
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('внешний сброс controlled value очищает несохранённый ввод (dirty)', async () => {
+    const { rerender } = render(<Combobox label="Пояс" options={zones} value="UTC" />);
+    const input = screen.getByRole('combobox');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'незавершённый');
+    expect(input).toHaveValue('незавершённый');
+    rerender(<Combobox label="Пояс" options={zones} value={null} />);
+    expect(input).toHaveValue('');
+  });
+
+  it('listbox получает доступное имя через aria-labelledby даже при ReactNode label', async () => {
+    render(
+      <Combobox
+        label={<span>Часовой <strong>пояс</strong></span>}
+        options={zones}
+      />,
+    );
+    await userEvent.click(screen.getByRole('combobox'));
+    expect(screen.getByRole('listbox', { name: 'Часовой пояс' })).toBeInTheDocument();
   });
 });
 

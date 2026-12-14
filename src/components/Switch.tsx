@@ -1,7 +1,7 @@
 import { css } from '@emotion/react';
-import { useId, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { tokens as t, transition } from '../tokens';
-import { useControllableState } from '../utils';
+import { useControllableState, useFieldsetDisabled } from '../utils';
 
 export interface SwitchProps {
   label: ReactNode;
@@ -94,6 +94,8 @@ export function Switch({
   size = 'md',
 }: SwitchProps) {
   const [on, setOn] = useControllableState<boolean>(checked, defaultChecked, onChange);
+  const rootRef = useRef<HTMLSpanElement>(null);
+  const isDisabled = useFieldsetDisabled(rootRef, disabled);
   const auto = useId();
   const switchId = id ?? `rs-${auto}`;
   const labelId = `${switchId}-label`;
@@ -112,7 +114,7 @@ export function Switch({
       `
     : null;
   return (
-    <span css={rowCss} className={className} data-disabled={disabled || undefined}>
+    <span ref={rootRef} css={rowCss} className={className} data-disabled={isDisabled || undefined}>
       <button
         id={switchId}
         type="button"
@@ -120,11 +122,11 @@ export function Switch({
         aria-checked={on}
         aria-labelledby={labelId}
         aria-describedby={descId}
-        disabled={disabled}
+        disabled={isDisabled}
         css={[trackCss, small]}
-        onClick={() => setOn(!on)}
+        onClick={() => !isDisabled && setOn(!on)}
       />
-      <span onClick={() => !disabled && setOn(!on)}>
+      <span onClick={() => !isDisabled && setOn(!on)}>
         <span id={labelId}>{label}</span>
         {description && (
           <span id={descId} css={descCss}>

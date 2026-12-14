@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback, Component } from "react";
 import { jsx, jsxs, Fragment } from "@emotion/react/jsx-runtime";
 import { css } from "@emotion/react";
-import { E as ErrorState, B as Button, t as tokens, S as Skeleton } from "./Skeleton-CI3dd1an.js";
+import { E as ErrorState, B as Button, t as tokens, S as Skeleton } from "./Skeleton-DxqIYHkb.js";
 const DEFAULT_ERROR_MESSAGES = {
   network: "Нет связи с сервером. Проверьте подключение и повторите.",
   timeout: "Сервер не ответил вовремя. Повторите попытку.",

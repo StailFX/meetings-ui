@@ -19,6 +19,7 @@ export interface DatePickerProps extends FieldBaseProps {
     clearLabel?: string;
     /** Скрыть кнопку «Очистить». */
     clearable?: boolean;
+    'aria-label'?: string;
 }
 /** Свой календарь-попап по ARIA APG «Date Picker Dialog»: ru, неделя с понедельника. */
-export declare function DatePicker({ value, defaultValue, onChange, min, max, isDateDisabled, placeholder, disabled, name, today: todayIso, todayLabel, clearLabel, clearable, label, hint, error, required, hideLabel, id, className, }: DatePickerProps): import("@emotion/react/jsx-runtime").JSX.Element;
+export declare function DatePicker({ value, defaultValue, onChange, min, max, isDateDisabled, placeholder, disabled: disabledProp, name, today: todayIso, todayLabel, clearLabel, clearable, label, hint, error, required, hideLabel, id, className, 'aria-label': ariaLabel, }: DatePickerProps): import("@emotion/react/jsx-runtime").JSX.Element;

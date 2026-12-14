@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Select, type SelectOption } from '../src';
+import { Combobox, DatePicker, Select, type SelectOption } from '../src';
 
 const options: SelectOption[] = [
   { value: 'live', label: 'GigaChat' },
@@ -112,4 +112,169 @@ describe('Select', () => {
     expect(cb).toHaveAttribute('aria-invalid', 'true');
     expect(cb).toHaveAccessibleDescription('Выберите способ');
   });
+});
+
+it.each([Select, Combobox])('closes the list and blocks selection when disabled mid-interaction', async Control => {
+  const onChange = jest.fn();
+  const view = render(<Control label="Кому" options={options} onChange={onChange} />);
+  const trigger = screen.getByRole('combobox');
+  await userEvent.click(trigger);
+  expect(screen.getByRole('listbox')).toBeVisible();
+  view.rerender(<Control label="Кому" options={options} disabled onChange={onChange} />);
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  expect(onChange).not.toHaveBeenCalled();
+  view.rerender(<Control label="Кому" options={options} onChange={onChange} />);
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+});
+
+it('does not silently assign a highlighted person on Tab', async () => {
+  const onChange = jest.fn();
+  render(<Select label="Кому" options={options} onChange={onChange} />);
+  await userEvent.click(screen.getByRole('combobox'));
+  await userEvent.keyboard('{ArrowDown}');
+  await userEvent.tab();
+  expect(onChange).not.toHaveBeenCalled();
+  expect(screen.queryByRole('listbox')).toBeNull();
+});
+
+it('updates popover direction when the viewport is resized', async () => {
+  render(<Select label="Кому" options={options} />);
+  const trigger = screen.getByRole('combobox');
+  const box = jest.spyOn(trigger, 'getBoundingClientRect');
+  box.mockReturnValue({ top: 4, bottom: 48 } as DOMRect);
+  await userEvent.click(trigger);
+  expect(screen.getByRole('listbox')).toHaveAttribute('data-placement', 'bottom');
+  box.mockReturnValue({ top: window.innerHeight - 60, bottom: window.innerHeight - 16 } as DOMRect);
+  fireEvent(window, new Event('resize'));
+  expect(screen.getByRole('listbox')).toHaveAttribute('data-placement', 'top');
+  box.mockRestore();
+});
+
+describe('Select inside disabled fieldset', () => {
+  it('inherits disabled from ancestor fieldset, closes dynamically, and unlocks when enabled', async () => {
+    const onChange = jest.fn();
+    const view = render(
+      <fieldset disabled>
+        <Select label="Способ" options={options} onChange={onChange} />
+      </fieldset>,
+    );
+    const cb = screen.getByRole('combobox', { name: 'Способ' });
+    expect(cb).toHaveAttribute('aria-disabled', 'true');
+    expect(cb).toHaveAttribute('tabindex', '-1');
+    await userEvent.click(cb);
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+
+    view.rerender(
+      <fieldset disabled={false}>
+        <Select label="Способ" options={options} onChange={onChange} />
+      </fieldset>,
+    );
+    expect(cb).not.toHaveAttribute('aria-disabled');
+    expect(cb).toHaveAttribute('tabindex', '0');
+    await userEvent.click(cb);
+    expect(screen.getByRole('listbox')).toBeVisible();
+
+    view.rerender(
+      <fieldset disabled>
+        <Select label="Способ" options={options} onChange={onChange} />
+      </fieldset>,
+    );
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(cb).toHaveAttribute('aria-disabled', 'true');
+    expect(cb).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('stays enabled inside the first direct legend child, but disabled in a second legend or nested div legend', async () => {
+    const onLegendChange = jest.fn();
+    const onSecondLegendChange = jest.fn();
+    const onWrappedLegendChange = jest.fn();
+    render(
+      <fieldset disabled>
+        <legend>
+          <Select label="В первой легенде" options={options} onChange={onLegendChange} />
+        </legend>
+        <legend>
+          <Select label="Во второй легенде" options={options} onChange={onSecondLegendChange} />
+        </legend>
+        <div>
+          <legend>
+            <Select label="Внутри div" options={options} onChange={onWrappedLegendChange} />
+          </legend>
+        </div>
+      </fieldset>,
+    );
+    const first = screen.getByRole('combobox', { name: 'В первой легенде' });
+    const second = screen.getByRole('combobox', { name: 'Во второй легенде' });
+    const wrapped = screen.getByRole('combobox', { name: 'Внутри div' });
+
+    expect(first).not.toHaveAttribute('aria-disabled');
+    expect(first).toHaveAttribute('tabindex', '0');
+    await userEvent.click(first);
+    await userEvent.click(screen.getByRole('option', { name: 'Вручную' }));
+    expect(onLegendChange).toHaveBeenCalledWith('manual');
+
+    expect(second).toHaveAttribute('aria-disabled', 'true');
+    expect(second).toHaveAttribute('tabindex', '-1');
+    await userEvent.click(second);
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    expect(wrapped).toHaveAttribute('aria-disabled', 'true');
+    expect(wrapped).toHaveAttribute('tabindex', '-1');
+    await userEvent.click(wrapped);
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('closes open Combobox and DatePicker when ancestor fieldset becomes disabled', async () => {
+    const view = render(
+      <fieldset disabled={false}>
+        <Combobox label="Пояс" options={options} />
+        <DatePicker label="Срок" today="2026-12-14" />
+      </fieldset>,
+    );
+    await userEvent.click(screen.getByRole('combobox', { name: 'Пояс' }));
+    expect(screen.getByRole('listbox')).toBeVisible();
+    view.rerender(
+      <fieldset disabled>
+        <Combobox label="Пояс" options={options} />
+        <DatePicker label="Срок" today="2026-12-14" />
+      </fieldset>,
+    );
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    view.rerender(
+      <fieldset disabled={false}>
+        <Combobox label="Пояс" options={options} />
+        <DatePicker label="Срок" today="2026-12-14" />
+      </fieldset>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Срок/ }));
+    expect(screen.getByRole('dialog')).toBeVisible();
+    view.rerender(
+      <fieldset disabled>
+        <Combobox label="Пояс" options={options} />
+        <DatePicker label="Срок" today="2026-12-14" />
+      </fieldset>,
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+it('keeps the styled list usable when the browser refuses the top layer', async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'showPopover');
+  Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+    configurable: true, value: () => { throw new DOMException('inactive', 'InvalidStateError'); },
+  });
+  try {
+    const onChange = jest.fn();
+    render(<Select label="Кому" options={options} onChange={onChange} />);
+    await userEvent.click(screen.getByRole('combobox'));
+    expect(screen.getByRole('listbox')).not.toHaveAttribute('popover');
+    await userEvent.click(screen.getByRole('option', {name:'Вручную'}));
+    expect(onChange).toHaveBeenCalledWith('manual');
+  } finally {
+    if (descriptor) Object.defineProperty(HTMLElement.prototype, 'showPopover', descriptor);
+    else Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
+  }
 });

@@ -16,7 +16,7 @@ export interface TextAreaProps
 
 const areaCss = css`
   display: block;
-  resize: vertical;
+  resize: none;
   overflow-y: auto;
 `;
 
@@ -55,7 +55,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
           value={value}
           ref={mergeRefs(ref, inner)}
           required={required}
-          css={[controlCss, areaCss, autosize && { resize: 'none' }]}
+          css={[controlCss, areaCss]}
           onChange={(e) => {
             onChange?.(e);
             onValueChange?.(e.target.value, e);

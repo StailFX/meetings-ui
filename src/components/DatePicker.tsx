@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { tokens as t, transition } from '../tokens';
 import { controlCss, popoverCss } from '../styles';
 import { CalendarIcon, ChevronLeft, ChevronRight } from '../icons';
-import { useControllableState, useOutsideClick, usePopoverPlacement } from '../utils';
+import { useControllableState, useFieldsetDisabled, useOutsideClick, usePopoverPlacement } from '../utils';
 import {
   addDays,
   addMonths,
@@ -41,6 +41,7 @@ export interface DatePickerProps extends FieldBaseProps {
   clearLabel?: string;
   /** Скрыть кнопку «Очистить». */
   clearable?: boolean;
+  'aria-label'?: string;
 }
 
 const triggerCss = css`
@@ -52,7 +53,19 @@ const triggerCss = css`
 `;
 const dialogCss = css`
   ${popoverCss};
-  width: 296px;
+  width: min(296px, calc(100vw - 24px));
+  @media (max-width: 900px), (max-height: 740px) {
+    &&& {
+      position: fixed;
+      inset: calc(50dvh + var(--replica-sticky-height, 0px) / 2) auto auto 50%;
+      translate: -50% -50%;
+      width: min(328px, calc(100vw - 24px));
+      max-height: calc(100dvh - var(--replica-sticky-height, 0px) - 24px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      box-shadow: ${t.shadow.popover}, 0 0 0 100vmax rgba(13, 50, 43, 0.16);
+    }
+  }
   min-width: 0;
   padding: 12px;
 `;
@@ -75,6 +88,7 @@ const navBtnCss = css`
   justify-content: center;
   width: 32px;
   height: 32px;
+  @media (pointer: coarse) { width: 44px; height: 44px; }
   padding: 0;
   border: 1px solid transparent;
   border-radius: ${t.radius.xs};
@@ -194,7 +208,7 @@ export function DatePicker({
   max,
   isDateDisabled,
   placeholder = 'Выберите дату',
-  disabled,
+  disabled: disabledProp,
   name,
   today: todayIso,
   todayLabel = 'Сегодня',
@@ -207,6 +221,7 @@ export function DatePicker({
   hideLabel,
   id,
   className,
+  'aria-label': ariaLabel,
 }: DatePickerProps) {
   const [selectedIso, setSelectedIso] = useControllableState<string | null>(value, defaultValue, onChange);
   const selected = parseIsoDate(selectedIso);
@@ -217,6 +232,7 @@ export function DatePicker({
   const [focused, setFocused] = useState<YMD>(selected ?? today);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const disabled = useFieldsetDisabled(rootRef, disabledProp);
   const dialogRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLTableElement>(null);
   const focusGrid = useRef(false);
@@ -244,6 +260,11 @@ export function DatePicker({
   useOutsideClick([rootRef], () => close(false), open);
 
   useEffect(() => {
+    if (disabled && open) {
+      focusGrid.current = false;
+      setOpen(false);
+      return;
+    }
     if (!open || !focusGrid.current) return;
     focusGrid.current = false;
     const cell = gridRef.current?.querySelector<HTMLElement>('[tabindex="0"]');
@@ -263,7 +284,7 @@ export function DatePicker({
   };
 
   const choose = (v: YMD) => {
-    if (isDisabled(v)) return;
+    if (disabled || isDisabled(v)) return;
     setSelectedIso(toIsoDate(v));
     close();
   };
@@ -304,7 +325,7 @@ export function DatePicker({
         return;
     }
     e.preventDefault();
-    moveFocus(next);
+    moveFocus(clamp(next));
   };
 
   const onDialogKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -360,6 +381,7 @@ export function DatePicker({
             aria-expanded={open}
             aria-controls={open ? dialogId : undefined}
             aria-labelledby={label != null ? `${labelId} ${field.id}-value` : undefined}
+            aria-label={label == null ? ariaLabel : undefined}
             disabled={disabled}
             css={[controlCss, triggerCss]}
             onClick={() => (open ? close() : openDialog())}
@@ -442,6 +464,7 @@ export function DatePicker({
                             aria-current={isToday ? 'date' : undefined}
                             aria-label={`${formatRuDate(c)}, ${RU_WEEKDAYS[i]}`}
                             onClick={() => {
+                              if (dis) return;
                               setFocused(c);
                               choose(c);
                             }}

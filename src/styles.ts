@@ -3,6 +3,18 @@ import { tokens as t, transition, motion } from './tokens';
 
 /** Внешний вид поля ввода: text/email/password, textarea, триггеры Select/DatePicker. */
 export const controlCss = css`
+  appearance: none;
+  min-width: 0;
+  -webkit-tap-highlight-color: transparent;
+  &[type='search']::-webkit-search-cancel-button,
+  &[type='search']::-webkit-search-decoration { appearance: none; }
+  &::-ms-reveal { display: none; }
+  @media (forced-colors: none) {
+    &:-webkit-autofill {
+      -webkit-text-fill-color: ${t.color.ink};
+      -webkit-box-shadow: 0 0 0 1000px ${t.color.surface} inset;
+    }
+  }
   box-sizing: border-box;
   width: 100%;
   min-height: ${t.control.heightMd};
@@ -14,6 +26,9 @@ export const controlCss = css`
   font: inherit;
   font-family: ${t.font.sans};
   font-size: ${t.font.size.md};
+  @media (max-width: 900px), (pointer: coarse) {
+    &:is(input, textarea) { font-size: 16px; }
+  }
   line-height: 1.45;
   text-align: left;
   transition: ${transition(['border-color', 'box-shadow', 'background-color'], 'fast')};
@@ -59,6 +74,12 @@ export const popoverCss = css`
   border-radius: ${t.radius.md};
   box-shadow: ${t.shadow.popover};
   font-family: ${t.font.sans};
+  &[popover] {
+    position: fixed;
+    min-width: 0;
+    color: ${t.color.ink};
+    margin: 0;
+  }
   animation: replica-pop-in ${motion.fast} ${motion.easing};
 
   &[data-placement='bottom'] {
@@ -82,7 +103,8 @@ export const popoverCss = css`
 
 export const listboxCss = css`
   ${popoverCss};
-  max-height: 280px;
+  width: 100%;
+  max-height: min(280px, var(--replica-list-space, 280px));
   overflow-y: auto;
   overscroll-behavior: contain;
 `;
@@ -93,6 +115,11 @@ export const optionCss = css`
   justify-content: space-between;
   gap: 10px;
   padding: 8px 10px;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  > svg { flex: none; }
+  @media (max-width: 900px), (pointer: coarse) { min-height: 44px; }
   border-radius: ${t.radius.xs};
   color: ${t.color.ink};
   font-size: ${t.font.size.md};
