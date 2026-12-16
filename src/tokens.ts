@@ -46,6 +46,7 @@ export const tokens = {
   },
   font: {
     sans: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, Arial, sans-serif',
+    pageTitle: 'clamp(26px, 2.5vw, 32px)',
     serif: 'Georgia, "Times New Roman", serif',
     size: { xs: '12px', sm: '13px', md: '14px', base: '15px', lg: '17px', xl: '20px' },
     weight: { regular: 400, medium: 550, semibold: 650, bold: 700 },
@@ -58,6 +59,9 @@ export type Tokens = typeof tokens;
 
 /** Длительности 160/240/320 мс и общий easing. */
 export const motion = {
+  press: '80ms',
+  hover: '120ms',
+  route: '180ms',
   fast: '160ms',
   base: '240ms',
   slow: '320ms',
@@ -68,7 +72,7 @@ export const motion = {
 export type Motion = typeof motion;
 
 /** Хелпер: `transition('opacity', 'fast')` → "opacity 160ms cubic-bezier(...)". */
-export function transition(props: string | string[], speed: 'fast' | 'base' | 'slow' = 'base'): string {
+export function transition(props: string | string[], speed: 'press' | 'hover' | 'route' | 'fast' | 'base' | 'slow' = 'base'): string {
   const list = Array.isArray(props) ? props : [props];
   return list.map((p) => `${p} ${motion[speed]} ${motion.easing}`).join(', ');
 }

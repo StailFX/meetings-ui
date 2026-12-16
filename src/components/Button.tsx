@@ -136,14 +136,17 @@ const baseCss = css`
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: ${transition(['background-color', 'border-color', 'color', 'box-shadow', 'transform'], 'fast')};
+  @media (prefers-reduced-motion: no-preference) {
+    transition: ${transition(['background-color', 'border-color', 'color', 'box-shadow'], 'hover')},
+      ${transition('transform', 'press')};
+    &:active:not(:disabled):not([aria-disabled='true']) { transform: translateY(1px); }
+  }
+  &[aria-busy='true'] > :not([data-progress]) { opacity: 0; }
+  [data-progress] { position: absolute; inset: 0; display: grid; place-items: center; }
 
   &:focus-visible {
     outline: 2px solid ${t.color.pine};
     outline-offset: 2px;
-  }
-  &:active:not(:disabled):not([aria-disabled='true']) {
-    transform: translateY(1px);
   }
   &:disabled,
   &[aria-disabled='true'] {
@@ -200,9 +203,10 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
   const styles = [baseCss, sizes[size], variants[variant], fullWidth && css({ width: '100%' })];
   const content = (
     <>
-      {loading ? <Spinner size={size === 'sm' ? 14 : 16} /> : iconLeft}
+      {iconLeft}
       {children != null && children !== false && children !== '' && <span>{children}</span>}
-      {!loading && iconRight}
+      {iconRight}
+      {loading && <span data-progress=""><Spinner size={size === 'sm' ? 14 : 16} /></span>}
       {loading && (
         <span css={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
           {loadingLabel}

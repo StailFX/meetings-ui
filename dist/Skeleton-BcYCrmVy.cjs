@@ -47,6 +47,7 @@ const tokens = {
   },
   font: {
     sans: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, Arial, sans-serif',
+    pageTitle: "clamp(26px, 2.5vw, 32px)",
     serif: 'Georgia, "Times New Roman", serif',
     size: { xs: "12px", sm: "13px", md: "14px", base: "15px", lg: "17px", xl: "20px" },
     weight: { regular: 400, medium: 550, semibold: 650, bold: 700 }
@@ -55,6 +56,9 @@ const tokens = {
   z: { popover: 1e3, dialog: 1100, toast: 1200 }
 };
 const motion = {
+  press: "80ms",
+  hover: "120ms",
+  route: "180ms",
   fast: "160ms",
   base: "240ms",
   slow: "320ms",
@@ -283,8 +287,7 @@ const spinnerCss = react.css`
   border-radius: 50%;
   animation: ${spin} 0.7s linear infinite;
   @media (prefers-reduced-motion: reduce) {
-    animation-duration: 1.6s !important;
-    animation-iteration-count: infinite !important;
+    animation: none !important;
   }
 `;
 function Spinner({ size = 16, label }) {
@@ -395,14 +398,17 @@ const baseCss = react.css`
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: ${transition(["background-color", "border-color", "color", "box-shadow", "transform"], "fast")};
+  @media (prefers-reduced-motion: no-preference) {
+    transition: ${transition(["background-color", "border-color", "color", "box-shadow"], "hover")},
+      ${transition("transform", "press")};
+    &:active:not(:disabled):not([aria-disabled='true']) { transform: translateY(1px); }
+  }
+  &[aria-busy='true'] > :not([data-progress]) { opacity: 0; }
+  [data-progress] { position: absolute; inset: 0; display: grid; place-items: center; }
 
   &:focus-visible {
     outline: 2px solid ${tokens.color.pine};
     outline-offset: 2px;
-  }
-  &:active:not(:disabled):not([aria-disabled='true']) {
-    transform: translateY(1px);
   }
   &:disabled,
   &[aria-disabled='true'] {
@@ -447,9 +453,10 @@ const Button = react$1.forwardRef(function Button2(props, ref) {
   const inactive = Boolean(disabled || loading || rest.as !== "a" && fieldsetDisabled);
   const styles = [baseCss, sizes[size], variants[variant], fullWidth && react.css({ width: "100%" })];
   const content = /* @__PURE__ */ jsxRuntime.jsxs(jsxRuntime.Fragment, { children: [
-    loading ? /* @__PURE__ */ jsxRuntime.jsx(Spinner, { size: size === "sm" ? 14 : 16 }) : iconLeft,
+    iconLeft,
     children != null && children !== false && children !== "" && /* @__PURE__ */ jsxRuntime.jsx("span", { children }),
-    !loading && iconRight,
+    iconRight,
+    loading && /* @__PURE__ */ jsxRuntime.jsx("span", { "data-progress": "", children: /* @__PURE__ */ jsxRuntime.jsx(Spinner, { size: size === "sm" ? 14 : 16 }) }),
     loading && /* @__PURE__ */ jsxRuntime.jsx("span", { css: { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }, children: loadingLabel })
   ] });
   const handleClick = (e) => {
@@ -625,4 +632,4 @@ exports.useIsoLayoutEffect = useIsoLayoutEffect;
 exports.useOutsideClick = useOutsideClick;
 exports.usePopoverPlacement = usePopoverPlacement;
 exports.useTypeahead = useTypeahead;
-//# sourceMappingURL=Skeleton-NjtqT_N_.cjs.map
+//# sourceMappingURL=Skeleton-BcYCrmVy.cjs.map

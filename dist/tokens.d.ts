@@ -44,6 +44,7 @@ export declare const tokens: {
     };
     readonly font: {
         readonly sans: "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", system-ui, Roboto, Arial, sans-serif";
+        readonly pageTitle: "clamp(26px, 2.5vw, 32px)";
         readonly serif: "Georgia, \"Times New Roman\", serif";
         readonly size: {
             readonly xs: "12px";
@@ -73,6 +74,9 @@ export declare const tokens: {
 export type Tokens = typeof tokens;
 /** Длительности 160/240/320 мс и общий easing. */
 export declare const motion: {
+    readonly press: "80ms";
+    readonly hover: "120ms";
+    readonly route: "180ms";
     readonly fast: "160ms";
     readonly base: "240ms";
     readonly slow: "320ms";
@@ -85,7 +89,7 @@ export declare const motion: {
 };
 export type Motion = typeof motion;
 /** Хелпер: `transition('opacity', 'fast')` → "opacity 160ms cubic-bezier(...)". */
-export declare function transition(props: string | string[], speed?: 'fast' | 'base' | 'slow'): string;
+export declare function transition(props: string | string[], speed?: 'press' | 'hover' | 'route' | 'fast' | 'base' | 'slow'): string;
 /** Глобально отключает движение при `prefers-reduced-motion: reduce`. */
 export declare const reducedMotionCss: import("@emotion/utils").SerializedStyles;
 export declare const focusRing: import("@emotion/utils").SerializedStyles;

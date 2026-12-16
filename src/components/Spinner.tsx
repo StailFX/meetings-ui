@@ -12,8 +12,7 @@ const spinnerCss = css`
   border-radius: 50%;
   animation: ${spin} 0.7s linear infinite;
   @media (prefers-reduced-motion: reduce) {
-    animation-duration: 1.6s !important;
-    animation-iteration-count: infinite !important;
+    animation: none !important;
   }
 `;
 
