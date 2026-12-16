@@ -57,7 +57,7 @@ export const tokens = {
 
 export type Tokens = typeof tokens;
 
-/** Длительности 160/240/320 мс и общий easing. */
+/** Длительности переходов (press 80 мс, hover 120 мс, route 180 мс, fast/base/slow 160/240/320 мс) и общий easing. */
 export const motion = {
   press: '80ms',
   hover: '120ms',

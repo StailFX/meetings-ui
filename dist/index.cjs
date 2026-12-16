@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-const Skeleton = require("./Skeleton-BcYCrmVy.cjs");
+const Skeleton = require("./Skeleton-h-7P68DY.cjs");
 const jsxRuntime = require("@emotion/react/jsx-runtime");
 const react = require("@emotion/react");
 const react$1 = require("react");

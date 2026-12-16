@@ -13,20 +13,58 @@ import {
   Meter,
   ProgressBar,
   Skeleton,
+  Spinner,
   Tabs,
   ToastProvider,
   toneForPercent,
+  transition,
   useToast,
   motion,
   tokens,
 } from '../src';
 
 describe('tokens', () => {
-  it('pine, светлый фон и motion 160/240/320', () => {
+  it('pine, светлый фон, pageTitle и motion токены/transition', () => {
     expect(tokens.color.pine).toBe('#103f36');
     expect(tokens.color.bg).toBe('#f4f6f2');
+    expect(tokens.font.pageTitle).toBe('clamp(26px, 2.5vw, 32px)');
+    expect(motion.press).toBe('80ms');
+    expect(motion.hover).toBe('120ms');
+    expect(motion.route).toBe('180ms');
     expect(motion.ms).toEqual({ fast: 160, base: 240, slow: 320 });
     expect(motion.easing).toBe('cubic-bezier(0.2, 0, 0, 1)');
+    expect(transition('transform', 'press')).toBe('transform 80ms cubic-bezier(0.2, 0, 0, 1)');
+    expect(transition(['background-color', 'color'], 'hover')).toBe(
+      'background-color 120ms cubic-bezier(0.2, 0, 0, 1), color 120ms cubic-bezier(0.2, 0, 0, 1)',
+    );
+    expect(transition('opacity', 'route')).toBe('opacity 180ms cubic-bezier(0.2, 0, 0, 1)');
+  });
+});
+
+describe('Spinner', () => {
+  it('поддерживает a11y-режимы и отключает анимацию при prefers-reduced-motion: reduce', () => {
+    const { container, rerender } = render(<Spinner size={20} />);
+    const el = container.firstChild as HTMLElement;
+    expect(el).toHaveAttribute('aria-hidden', 'true');
+    expect(el).toHaveStyle({ width: '20px', height: '20px' });
+
+    const cssText = Array.from(document.querySelectorAll('style[data-emotion]'))
+      .flatMap((node) => {
+        const sheet = (node as HTMLStyleElement).sheet;
+        const rules = sheet ? Array.from(sheet.cssRules).map((r) => r.cssText) : [];
+        return node.textContent ? [...rules, node.textContent] : rules;
+      })
+      .join('\n');
+    const spinnerClass = Array.from(el.classList).find((name) => name.startsWith('css-'));
+    expect(spinnerClass).toBeDefined();
+    expect(cssText).toMatch(
+      new RegExp(`@media\\s*\\(prefers-reduced-motion:\\s*reduce\\)[\\s\\S]*?\\.${spinnerClass}[^{]*\\{[^}]*animation:\\s*none\\s*!important`),
+    );
+
+    rerender(<Spinner size={18} label="Загружаем" />);
+    const status = screen.getByRole('status', { name: 'Загружаем' });
+    expect(status).not.toHaveAttribute('aria-hidden');
+    expect(status).toHaveStyle({ width: '18px', height: '18px' });
   });
 });
 

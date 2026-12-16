@@ -161,6 +161,17 @@ const baseCss = css`
   }
 `;
 
+const iconSlotCss = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+`;
+
+function hasNode(node: ReactNode): boolean {
+  return node != null && node !== false && node !== true && node !== '';
+}
+
 const sizes: Record<ButtonSize, ReturnType<typeof css>> = {
   sm: css`
     min-height: ${t.control.heightSm};
@@ -203,9 +214,9 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
   const styles = [baseCss, sizes[size], variants[variant], fullWidth && css({ width: '100%' })];
   const content = (
     <>
-      {iconLeft}
-      {children != null && children !== false && children !== '' && <span>{children}</span>}
-      {iconRight}
+      {hasNode(iconLeft) && <span css={iconSlotCss}>{iconLeft}</span>}
+      {hasNode(children) && <span>{children}</span>}
+      {hasNode(iconRight) && <span css={iconSlotCss}>{iconRight}</span>}
       {loading && <span data-progress=""><Spinner size={size === 'sm' ? 14 : 16} /></span>}
       {loading && (
         <span css={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>

@@ -34,35 +34,87 @@ describe('Button', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('loading: aria-busy, текст для скринридера, блокирует', async () => {
+  it('loading: aria-busy, текст для скринридера, блокирует мышь и клавиатуру', async () => {
     const onClick = jest.fn();
+    const onSubmit = jest.fn((e: { preventDefault: () => void }) => e.preventDefault());
     render(
-      <Button loading loadingLabel="Сохраняем" onClick={onClick}>
-        Сохранить
-      </Button>,
+      <form onSubmit={onSubmit}>
+        <Button type="submit" loading loadingLabel="Сохраняем" onClick={onClick}>
+          Сохранить
+        </Button>
+      </form>,
     );
     const btn = screen.getByRole('button');
     expect(btn).toHaveAttribute('aria-busy', 'true');
+    expect(btn).toHaveAttribute('aria-disabled', 'true');
     expect(btn).toHaveAccessibleName(/Сохраняем/);
+    expect(btn.querySelector('[data-progress]')).not.toBeNull();
     await userEvent.click(btn);
+    btn.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard(' ');
     expect(onClick).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('as="a" рендерит ссылку; disabled-ссылка без href', () => {
+  it('loading: сохраняет children и оборачивает примитивные iconLeft/iconRight для скрытия под [data-progress]', () => {
+    render(
+      <Button iconLeft="+" iconRight="→" loading loadingLabel="Сохраняем" size="sm">
+        Добавить
+      </Button>,
+    );
+    const btn = screen.getByRole('button');
+    const bareTextNodes = Array.from(btn.childNodes).filter(
+      (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+    );
+    expect(bareTextNodes).toHaveLength(0);
+
+    const progress = btn.querySelector('[data-progress]') as HTMLElement;
+    expect(progress).not.toBeNull();
+    expect(progress.firstElementChild).toHaveStyle({ width: '14px', height: '14px' });
+
+    const leftIcon = screen.getByText('+');
+    const label = screen.getByText('Добавить');
+    const rightIcon = screen.getByText('→');
+    expect(leftIcon.parentElement).toBe(btn);
+    expect(label.parentElement).toBe(btn);
+    expect(rightIcon.parentElement).toBe(btn);
+    expect(leftIcon).toHaveStyle({ opacity: '0' });
+    expect(label).toHaveStyle({ opacity: '0' });
+    expect(rightIcon).toHaveStyle({ opacity: '0' });
+  });
+
+  it('as="a" рендерит ссылку; disabled и loading ссылки без href и блокируют клик', async () => {
+    const onClick = jest.fn();
     const { rerender } = render(
-      <Button as="a" href="/x" variant="secondary">
+      <Button as="a" href="/x" variant="secondary" onClick={onClick}>
         Открыть
       </Button>,
     );
     expect(screen.getByRole('link', { name: 'Открыть' })).toHaveAttribute('href', '/x');
     rerender(
-      <Button as="a" href="/x" disabled>
+      <Button as="a" href="/x" disabled onClick={onClick}>
         Открыть
       </Button>,
     );
     const link = screen.getByRole('link', { name: 'Открыть' });
     expect(link).not.toHaveAttribute('href');
     expect(link).toHaveAttribute('aria-disabled', 'true');
+    rerender(
+      <Button as="a" href="/x" loading loadingLabel="Загрузка" onClick={onClick}>
+        Открыть
+      </Button>,
+    );
+    const loadingLink = screen.getByRole('link', { name: /Открыть.*Загрузка/ });
+    expect(loadingLink).not.toHaveAttribute('href');
+    expect(loadingLink).toHaveAttribute('tabindex', '0');
+    expect(loadingLink).toHaveAttribute('aria-busy', 'true');
+    expect(loadingLink).toHaveAttribute('aria-disabled', 'true');
+    expect(loadingLink.querySelector('[data-progress]')).not.toBeNull();
+    await userEvent.click(loadingLink);
+    loadingLink.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(onClick).not.toHaveBeenCalled();
   });
 
   it.each(['primary', 'secondary', 'ghost', 'danger'] as const)('вариант %s рендерится', (variant) => {

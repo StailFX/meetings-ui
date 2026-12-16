@@ -72,7 +72,7 @@ export declare const tokens: {
     };
 };
 export type Tokens = typeof tokens;
-/** Длительности 160/240/320 мс и общий easing. */
+/** Длительности переходов (press 80 мс, hover 120 мс, route 180 мс, fast/base/slow 160/240/320 мс) и общий easing. */
 export declare const motion: {
     readonly press: "80ms";
     readonly hover: "120ms";

@@ -1,7 +1,6 @@
-"use strict";
-const jsxRuntime = require("@emotion/react/jsx-runtime");
-const react = require("@emotion/react");
-const react$1 = require("react");
+import { jsx, jsxs, Fragment } from "@emotion/react/jsx-runtime";
+import { css, keyframes } from "@emotion/react";
+import { useState, useRef, useCallback, useEffect, useLayoutEffect, forwardRef } from "react";
 const tokens = {
   color: {
     pine: "#103f36",
@@ -69,7 +68,7 @@ function transition(props, speed = "base") {
   const list = Array.isArray(props) ? props : [props];
   return list.map((p) => `${p} ${motion[speed]} ${motion.easing}`).join(", ");
 }
-const reducedMotionCss = react.css`
+const reducedMotionCss = css`
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -83,18 +82,18 @@ const reducedMotionCss = react.css`
     }
   }
 `;
-const focusRing = react.css`
+const focusRing = css`
   outline: 2px solid ${tokens.color.pine};
   outline-offset: 2px;
 `;
-const useIsoLayoutEffect = typeof window !== "undefined" ? react$1.useLayoutEffect : react$1.useEffect;
+const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 function useControllableState(value, defaultValue, onChange) {
-  const [inner, setInner] = react$1.useState(defaultValue);
+  const [inner, setInner] = useState(defaultValue);
   const controlled = value !== void 0;
   const current = controlled ? value : inner;
-  const onChangeRef = react$1.useRef(onChange);
+  const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
-  const set = react$1.useCallback(
+  const set = useCallback(
     (next) => {
       if (!controlled) setInner(next);
       onChangeRef.current?.(next);
@@ -117,9 +116,9 @@ function joinIds(...ids) {
   return s || void 0;
 }
 function useOutsideClick(refs, handler, enabled) {
-  const handlerRef = react$1.useRef(handler);
+  const handlerRef = useRef(handler);
   handlerRef.current = handler;
-  react$1.useEffect(() => {
+  useEffect(() => {
     if (!enabled) return;
     const onDown = (e) => {
       const t = e.target;
@@ -136,7 +135,7 @@ function useOutsideClick(refs, handler, enabled) {
   }, [enabled]);
 }
 function usePopoverPlacement(anchor, open, estimatedHeight = 320) {
-  const [placement, setPlacement] = react$1.useState("bottom");
+  const [placement, setPlacement] = useState("bottom");
   useIsoLayoutEffect(() => {
     if (!open || !anchor.current || typeof window === "undefined") return;
     const trigger = anchor.current;
@@ -206,9 +205,9 @@ function usePopoverPlacement(anchor, open, estimatedHeight = 320) {
   return placement;
 }
 function useTypeahead(items, getText, isDisabled) {
-  const buffer = react$1.useRef("");
-  const timer = react$1.useRef(void 0);
-  react$1.useEffect(() => () => clearTimeout(timer.current), []);
+  const buffer = useRef("");
+  const timer = useRef(void 0);
+  useEffect(() => () => clearTimeout(timer.current), []);
   return (char, fromIndex) => {
     clearTimeout(timer.current);
     buffer.current += char.toLowerCase();
@@ -249,7 +248,7 @@ function isDisabledByFieldset(node) {
   return false;
 }
 function useFieldsetDisabled(ref, disabled) {
-  const [inherited, setInherited] = react$1.useState(false);
+  const [inherited, setInherited] = useState(false);
   useIsoLayoutEffect(() => {
     if (disabled) {
       setInherited(false);
@@ -258,7 +257,7 @@ function useFieldsetDisabled(ref, disabled) {
     const el = ref.current;
     if (el) setInherited(isDisabledByFieldset(el));
   });
-  react$1.useEffect(() => {
+  useEffect(() => {
     if (disabled) return;
     const el = ref.current;
     if (!el || typeof MutationObserver === "undefined") return;
@@ -276,8 +275,8 @@ function useFieldsetDisabled(ref, disabled) {
   }, [ref, disabled]);
   return Boolean(disabled) || inherited;
 }
-const spin = react.keyframes`to { transform: rotate(360deg); }`;
-const spinnerCss = react.css`
+const spin = keyframes`to { transform: rotate(360deg); }`;
+const spinnerCss = css`
   display: inline-block;
   flex: none;
   width: 1em;
@@ -291,7 +290,7 @@ const spinnerCss = react.css`
   }
 `;
 function Spinner({ size = 16, label }) {
-  return /* @__PURE__ */ jsxRuntime.jsx(
+  return /* @__PURE__ */ jsx(
     "span",
     {
       css: spinnerCss,
@@ -302,7 +301,7 @@ function Spinner({ size = 16, label }) {
     }
   );
 }
-const surfaceCss = react.css`
+const surfaceCss = css`
   appearance: none;
   box-sizing: border-box;
   background: transparent;
@@ -320,12 +319,12 @@ const surfaceCss = react.css`
     &:focus-visible { outline-color: Highlight; }
   }
 `;
-const ButtonBase = react$1.forwardRef(
+const ButtonBase = forwardRef(
   function ButtonBase2({ type = "button", ...props }, ref) {
-    return /* @__PURE__ */ jsxRuntime.jsx("button", { type, ...props, ref, css: surfaceCss });
+    return /* @__PURE__ */ jsx("button", { type, ...props, ref, css: surfaceCss });
   }
 );
-const iconCss$1 = react.css`
+const iconCss$1 = css`
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -337,13 +336,13 @@ const iconCss$1 = react.css`
   &:hover:not(:disabled) { background: ${tokens.color.pineSoft}; color: ${tokens.color.pine}; }
   &:disabled { opacity: 0.55; }
 `;
-const IconButton = react$1.forwardRef(
+const IconButton = forwardRef(
   function IconButton2(props, ref) {
-    return /* @__PURE__ */ jsxRuntime.jsx(ButtonBase, { ...props, ref, css: iconCss$1 });
+    return /* @__PURE__ */ jsx(ButtonBase, { ...props, ref, css: iconCss$1 });
   }
 );
 const variants = {
-  primary: react.css`
+  primary: css`
     background: ${tokens.color.pine};
     color: #fff;
     border-color: ${tokens.color.pine};
@@ -355,7 +354,7 @@ const variants = {
       background: ${tokens.color.pineDeep};
     }
   `,
-  secondary: react.css`
+  secondary: css`
     background: ${tokens.color.surface};
     color: ${tokens.color.pine};
     border-color: ${tokens.color.lineStrong};
@@ -364,7 +363,7 @@ const variants = {
       background: ${tokens.color.surfaceSoft};
     }
   `,
-  ghost: react.css`
+  ghost: css`
     background: transparent;
     color: ${tokens.color.pine};
     border-color: transparent;
@@ -372,7 +371,7 @@ const variants = {
       background: ${tokens.color.pineSoft};
     }
   `,
-  danger: react.css`
+  danger: css`
     background: ${tokens.color.coral};
     color: #fff;
     border-color: ${tokens.color.coral};
@@ -382,7 +381,7 @@ const variants = {
     }
   `
 };
-const baseCss = react.css`
+const baseCss = css`
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -422,19 +421,28 @@ const baseCss = react.css`
     cursor: progress;
   }
 `;
+const iconSlotCss = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+`;
+function hasNode(node) {
+  return node != null && node !== false && node !== true && node !== "";
+}
 const sizes = {
-  sm: react.css`
+  sm: css`
     min-height: ${tokens.control.heightSm};
     padding: 6px 12px;
     font-size: ${tokens.font.size.sm};
   `,
-  md: react.css`
+  md: css`
     min-height: ${tokens.control.heightMd};
     padding: 9px 16px;
     font-size: ${tokens.font.size.md};
   `
 };
-const Button = react$1.forwardRef(function Button2(props, ref) {
+const Button = forwardRef(function Button2(props, ref) {
   const {
     variant = "primary",
     size = "md",
@@ -448,16 +456,16 @@ const Button = react$1.forwardRef(function Button2(props, ref) {
     onClick,
     ...rest
   } = props;
-  const buttonRef = react$1.useRef(null);
+  const buttonRef = useRef(null);
   const fieldsetDisabled = useFieldsetDisabled(buttonRef, rest.as === "a" ? false : disabled);
   const inactive = Boolean(disabled || loading || rest.as !== "a" && fieldsetDisabled);
-  const styles = [baseCss, sizes[size], variants[variant], fullWidth && react.css({ width: "100%" })];
-  const content = /* @__PURE__ */ jsxRuntime.jsxs(jsxRuntime.Fragment, { children: [
-    iconLeft,
-    children != null && children !== false && children !== "" && /* @__PURE__ */ jsxRuntime.jsx("span", { children }),
-    iconRight,
-    loading && /* @__PURE__ */ jsxRuntime.jsx("span", { "data-progress": "", children: /* @__PURE__ */ jsxRuntime.jsx(Spinner, { size: size === "sm" ? 14 : 16 }) }),
-    loading && /* @__PURE__ */ jsxRuntime.jsx("span", { css: { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }, children: loadingLabel })
+  const styles = [baseCss, sizes[size], variants[variant], fullWidth && css({ width: "100%" })];
+  const content = /* @__PURE__ */ jsxs(Fragment, { children: [
+    hasNode(iconLeft) && /* @__PURE__ */ jsx("span", { css: iconSlotCss, children: iconLeft }),
+    hasNode(children) && /* @__PURE__ */ jsx("span", { children }),
+    hasNode(iconRight) && /* @__PURE__ */ jsx("span", { css: iconSlotCss, children: iconRight }),
+    loading && /* @__PURE__ */ jsx("span", { "data-progress": "", children: /* @__PURE__ */ jsx(Spinner, { size: size === "sm" ? 14 : 16 }) }),
+    loading && /* @__PURE__ */ jsx("span", { css: { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }, children: loadingLabel })
   ] });
   const handleClick = (e) => {
     if (inactive) {
@@ -469,7 +477,7 @@ const Button = react$1.forwardRef(function Button2(props, ref) {
   };
   if (rest.as === "a") {
     const { as: _as2, href, ...anchorRest } = rest;
-    return /* @__PURE__ */ jsxRuntime.jsx(
+    return /* @__PURE__ */ jsx(
       "a",
       {
         ...anchorRest,
@@ -486,7 +494,7 @@ const Button = react$1.forwardRef(function Button2(props, ref) {
     );
   }
   const { as: _as, type = "button", ...buttonRest } = rest;
-  return /* @__PURE__ */ jsxRuntime.jsx(
+  return /* @__PURE__ */ jsx(
     ButtonBase,
     {
       ...buttonRest,
@@ -500,7 +508,7 @@ const Button = react$1.forwardRef(function Button2(props, ref) {
     }
   );
 });
-const stateCss = react.css`
+const stateCss = css`
   display: grid;
   justify-items: center;
   gap: 8px;
@@ -524,7 +532,7 @@ const stateCss = react.css`
     line-height: 1.5;
   }
 `;
-const iconCss = react.css`
+const iconCss = css`
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -537,11 +545,11 @@ const iconCss = react.css`
   font-size: 20px;
 `;
 function EmptyState({ title, description, icon, action, minHeight, className }) {
-  return /* @__PURE__ */ jsxRuntime.jsxs("section", { css: stateCss, className, style: { minHeight, alignContent: "center" }, children: [
-    icon && /* @__PURE__ */ jsxRuntime.jsx("span", { "aria-hidden": "true", css: iconCss, children: icon }),
-    /* @__PURE__ */ jsxRuntime.jsx("h3", { children: title }),
-    description && /* @__PURE__ */ jsxRuntime.jsx("p", { children: description }),
-    action && /* @__PURE__ */ jsxRuntime.jsx("div", { css: { marginTop: 8 }, children: action })
+  return /* @__PURE__ */ jsxs("section", { css: stateCss, className, style: { minHeight, alignContent: "center" }, children: [
+    icon && /* @__PURE__ */ jsx("span", { "aria-hidden": "true", css: iconCss, children: icon }),
+    /* @__PURE__ */ jsx("h3", { children: title }),
+    description && /* @__PURE__ */ jsx("p", { children: description }),
+    action && /* @__PURE__ */ jsx("div", { css: { marginTop: 8 }, children: action })
   ] });
 }
 function ErrorState({
@@ -555,7 +563,7 @@ function ErrorState({
   minHeight,
   className
 }) {
-  return /* @__PURE__ */ jsxRuntime.jsxs(
+  return /* @__PURE__ */ jsxs(
     "section",
     {
       role: "alert",
@@ -563,23 +571,23 @@ function ErrorState({
       className,
       style: { minHeight, alignContent: "center" },
       children: [
-        /* @__PURE__ */ jsxRuntime.jsx("span", { "aria-hidden": "true", css: [iconCss, { background: "#f6d9d5", color: tokens.color.coral }], children: "!" }),
-        /* @__PURE__ */ jsxRuntime.jsx("h3", { children: title }),
-        description && /* @__PURE__ */ jsxRuntime.jsx("p", { children: description }),
-        details && /* @__PURE__ */ jsxRuntime.jsx("p", { css: { fontSize: tokens.font.size.xs, fontFamily: "ui-monospace, Menlo, monospace" }, children: details }),
-        (onRetry || secondaryAction) && /* @__PURE__ */ jsxRuntime.jsxs("div", { css: { display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, marginTop: 8 }, children: [
-          onRetry && /* @__PURE__ */ jsxRuntime.jsx(Button, { variant: "secondary", size: "sm", loading: retrying, onClick: onRetry, children: retryLabel }),
+        /* @__PURE__ */ jsx("span", { "aria-hidden": "true", css: [iconCss, { background: "#f6d9d5", color: tokens.color.coral }], children: "!" }),
+        /* @__PURE__ */ jsx("h3", { children: title }),
+        description && /* @__PURE__ */ jsx("p", { children: description }),
+        details && /* @__PURE__ */ jsx("p", { css: { fontSize: tokens.font.size.xs, fontFamily: "ui-monospace, Menlo, monospace" }, children: details }),
+        (onRetry || secondaryAction) && /* @__PURE__ */ jsxs("div", { css: { display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, marginTop: 8 }, children: [
+          onRetry && /* @__PURE__ */ jsx(Button, { variant: "secondary", size: "sm", loading: retrying, onClick: onRetry, children: retryLabel }),
           secondaryAction
         ] })
       ]
     }
   );
 }
-const shimmer = react.keyframes`
+const shimmer = keyframes`
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 `;
-const blockCss = react.css`
+const blockCss = css`
   display: block;
   background: linear-gradient(90deg, ${tokens.color.track} 0%, #f1f4f0 50%, ${tokens.color.track} 100%);
   background-size: 200% 100%;
@@ -591,7 +599,7 @@ const blockCss = react.css`
 const px = (v) => typeof v === "number" ? `${v}px` : v;
 function Skeleton({ width = "100%", height, radius = tokens.radius.xs, lines = 1, gap = 8, className }) {
   if (lines <= 1) {
-    return /* @__PURE__ */ jsxRuntime.jsx(
+    return /* @__PURE__ */ jsx(
       "span",
       {
         "aria-hidden": "true",
@@ -602,7 +610,7 @@ function Skeleton({ width = "100%", height, radius = tokens.radius.xs, lines = 1
       }
     );
   }
-  return /* @__PURE__ */ jsxRuntime.jsx("span", { "aria-hidden": "true", "data-skeleton": "", className, css: { display: "grid", gap }, style: { width: px(width) }, children: Array.from({ length: lines }, (_, i) => /* @__PURE__ */ jsxRuntime.jsx(
+  return /* @__PURE__ */ jsx("span", { "aria-hidden": "true", "data-skeleton": "", className, css: { display: "grid", gap }, style: { width: px(width) }, children: Array.from({ length: lines }, (_, i) => /* @__PURE__ */ jsx(
     "span",
     {
       css: blockCss,
@@ -611,25 +619,27 @@ function Skeleton({ width = "100%", height, radius = tokens.radius.xs, lines = 1
     i
   )) });
 }
-exports.Button = Button;
-exports.ButtonBase = ButtonBase;
-exports.EmptyState = EmptyState;
-exports.ErrorState = ErrorState;
-exports.IconButton = IconButton;
-exports.Skeleton = Skeleton;
-exports.Spinner = Spinner;
-exports.focusRing = focusRing;
-exports.isPrintableKey = isPrintableKey;
-exports.joinIds = joinIds;
-exports.mergeRefs = mergeRefs;
-exports.motion = motion;
-exports.reducedMotionCss = reducedMotionCss;
-exports.tokens = tokens;
-exports.transition = transition;
-exports.useControllableState = useControllableState;
-exports.useFieldsetDisabled = useFieldsetDisabled;
-exports.useIsoLayoutEffect = useIsoLayoutEffect;
-exports.useOutsideClick = useOutsideClick;
-exports.usePopoverPlacement = usePopoverPlacement;
-exports.useTypeahead = useTypeahead;
-//# sourceMappingURL=Skeleton-BcYCrmVy.cjs.map
+export {
+  Button as B,
+  ErrorState as E,
+  IconButton as I,
+  Skeleton as S,
+  transition as a,
+  mergeRefs as b,
+  useControllableState as c,
+  useFieldsetDisabled as d,
+  usePopoverPlacement as e,
+  useTypeahead as f,
+  useOutsideClick as g,
+  ButtonBase as h,
+  isPrintableKey as i,
+  joinIds as j,
+  EmptyState as k,
+  Spinner as l,
+  motion as m,
+  focusRing as n,
+  reducedMotionCss as r,
+  tokens as t,
+  useIsoLayoutEffect as u
+};
+//# sourceMappingURL=Skeleton-BGDnPyIF.js.map
