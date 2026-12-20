@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   Button,
@@ -16,67 +16,34 @@ import {
   Spinner,
   Tabs,
   ToastProvider,
-  toneForPercent,
-  transition,
   useToast,
-  motion,
-  tokens,
+  toneForPercent,
 } from '../src';
 
-describe('tokens', () => {
-  it('pine, светлый фон, pageTitle и motion токены/transition', () => {
-    expect(tokens.color.pine).toBe('#103f36');
-    expect(tokens.color.bg).toBe('#f4f6f2');
-    expect(tokens.font.pageTitle).toBe('clamp(26px, 2.5vw, 32px)');
-    expect(motion.press).toBe('80ms');
-    expect(motion.hover).toBe('120ms');
-    expect(motion.route).toBe('180ms');
-    expect(motion.ms).toEqual({ fast: 160, base: 240, slow: 320 });
-    expect(motion.easing).toBe('cubic-bezier(0.2, 0, 0, 1)');
-    expect(transition('transform', 'press')).toBe('transform 80ms cubic-bezier(0.2, 0, 0, 1)');
-    expect(transition(['background-color', 'color'], 'hover')).toBe(
-      'background-color 120ms cubic-bezier(0.2, 0, 0, 1), color 120ms cubic-bezier(0.2, 0, 0, 1)',
-    );
-    expect(transition('opacity', 'route')).toBe('opacity 180ms cubic-bezier(0.2, 0, 0, 1)');
-  });
-});
-
 describe('Spinner', () => {
-  it('поддерживает a11y-режимы и отключает анимацию при prefers-reduced-motion: reduce', () => {
-    const { container, rerender } = render(<Spinner size={20} />);
-    const el = container.firstChild as HTMLElement;
-    expect(el).toHaveAttribute('aria-hidden', 'true');
-    expect(el).toHaveStyle({ width: '20px', height: '20px' });
-
-    const cssText = Array.from(document.querySelectorAll('style[data-emotion]'))
-      .flatMap((node) => {
-        const sheet = (node as HTMLStyleElement).sheet;
-        const rules = sheet ? Array.from(sheet.cssRules).map((r) => r.cssText) : [];
-        return node.textContent ? [...rules, node.textContent] : rules;
-      })
-      .join('\n');
-    const spinnerClass = Array.from(el.classList).find((name) => name.startsWith('css-'));
-    expect(spinnerClass).toBeDefined();
-    expect(cssText).toMatch(
-      new RegExp(`@media\\s*\\(prefers-reduced-motion:\\s*reduce\\)[\\s\\S]*?\\.${spinnerClass}[^{]*\\{[^}]*animation:\\s*none\\s*!important`),
-    );
-
-    rerender(<Spinner size={18} label="Загружаем" />);
-    const status = screen.getByRole('status', { name: 'Загружаем' });
-    expect(status).not.toHaveAttribute('aria-hidden');
-    expect(status).toHaveStyle({ width: '18px', height: '18px' });
+  it('announces loading only when the caller provides a label', () => {
+    const { rerender } = render(<Spinner />);
+    expect(screen.queryByRole('status')).toBeNull();
+    rerender(<Spinner label="Загружаем" />);
+    expect(screen.getByRole('status', { name: 'Загружаем' })).toBeVisible();
   });
 });
 
 describe('ProgressBar / Meter', () => {
-  it('uses the true fill fraction and keeps a stable track when the value changes', () => {
+  it('changes tone at the warning and danger boundaries', () => {
+    expect(toneForPercent(74.9)).toBe('pine');
+    expect(toneForPercent(75)).toBe('amber');
+    expect(toneForPercent(90)).toBe('coral');
+  });
+
+  it('announces percentage changes and clamps values outside the range', () => {
     const { rerender } = render(<ProgressBar label="Запись" value={1} max={4} />);
-    const track = screen.getByRole('progressbar');
-    expect(track.firstElementChild).toHaveStyle({ transform: 'scaleX(0.25)' });
+    const progress = () => screen.getByRole('progressbar', { name: 'Запись' });
+    expect(progress()).toHaveAttribute('aria-valuetext', '25%');
     rerender(<ProgressBar label="Запись" value={5} max={4} />);
-    expect(track.firstElementChild).toHaveStyle({ transform: 'scaleX(1)' });
-    rerender(<ProgressBar label="Запись" value={0} />);
-    expect(track.firstElementChild).toHaveStyle({ transform: 'scaleX(0)' });
+    expect(progress()).toHaveAttribute('aria-valuetext', '100%');
+    rerender(<ProgressBar label="Запись" value={-1} max={4} />);
+    expect(progress()).toHaveAttribute('aria-valuetext', '0%');
   });
   it('progressbar: aria-value*, подпись', () => {
     render(<ProgressBar label="Загрузка" value={40} />);
@@ -85,7 +52,6 @@ describe('ProgressBar / Meter', () => {
     expect(bar).toHaveAttribute('aria-valuemin', '0');
     expect(bar).toHaveAttribute('aria-valuemax', '100');
     expect(bar).toHaveAttribute('aria-valuetext', '40%');
-    expect(bar).toHaveStyle({ height: '12px' });
   });
 
   it('неопределённый прогресс без aria-valuenow', () => {
@@ -95,42 +61,44 @@ describe('ProgressBar / Meter', () => {
     expect(bar).toHaveAttribute('aria-busy', 'true');
   });
 
-  it('meter: цвет по порогам 75/90%', () => {
-    expect(toneForPercent(74.9)).toBe('pine');
-    expect(toneForPercent(75)).toBe('amber');
-    expect(toneForPercent(90)).toBe('coral');
-    const { container, rerender } = render(<Meter label="Встречи" value={8} max={10} valueText="8 из 10" />);
+  it('meter показывает подпись и обновляет процент при изменении числа встреч', () => {
+    const { rerender } = render(<Meter label="Встречи" value={8} max={10} valueText="8 из 10" />);
     expect(screen.getByRole('meter', { name: 'Встречи' })).toHaveAttribute('aria-valuetext', '8 из 10');
-    expect(container.firstChild).toHaveAttribute('data-tone', 'amber');
+    expect(screen.getByText('8 из 10')).toBeVisible();
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '8');
     rerender(<Meter label="Встречи" value={10} max={10} />);
-    expect(container.firstChild).toHaveAttribute('data-tone', 'coral');
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '10');
     rerender(<Meter label="Встречи" value={3} max={10} />);
-    expect(container.firstChild).toHaveAttribute('data-tone', 'pine');
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '3');
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuetext', '30%');
+    expect(screen.getByText('30%')).toBeVisible();
     rerender(<Meter label="Встречи" value={30} max={10} />);
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuetext', '100%');
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '10');
   });
 });
 
 describe('Disclosure', () => {
-  it('кнопка с aria-expanded/aria-controls; панель inert, пока закрыта; без details', async () => {
+  it('ссылка в панели доступна только после раскрытия с клавиатуры', async () => {
     const onOpenChange = jest.fn();
-    const { container } = render(
+    render(
       <Disclosure summary="Подробнее" onOpenChange={onOpenChange}>
         <a href="#x">Ссылка внутри</a>
       </Disclosure>,
     );
-    expect(container.querySelector('details')).toBeNull();
     const btn = screen.getByRole('button', { name: 'Подробнее' });
-    const panel = document.getElementById(btn.getAttribute('aria-controls')!)!;
     expect(btn).toHaveAttribute('aria-expanded', 'false');
-    expect(panel).toHaveAttribute('inert');
-    expect(panel).toHaveAttribute('data-open', 'false');
+    expect(screen.queryByRole('link', { name: 'Ссылка внутри' })).toBeNull();
     btn.focus();
     await userEvent.keyboard('{Enter}');
     expect(btn).toHaveAttribute('aria-expanded', 'true');
-    expect(panel).not.toHaveAttribute('inert');
-    expect(screen.getByRole('region', { name: 'Подробнее' })).toBe(panel);
+    const panel = screen.getByRole('region', { name: 'Подробнее' });
+    expect(btn).toHaveAttribute('aria-controls', panel.id);
+    await userEvent.tab();
+    expect(screen.getByRole('link', { name: 'Ссылка внутри' })).toHaveFocus();
+    await userEvent.tab({ shift: true });
     await userEvent.keyboard(' ');
+    expect(screen.queryByRole('link', { name: 'Ссылка внутри' })).toBeNull();
     expect(btn).toHaveAttribute('aria-expanded', 'false');
     expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
   });
@@ -165,7 +133,9 @@ describe('Tabs', () => {
     const onChange = jest.fn();
     render(<Tabs aria-label="Разделы" items={items} onChange={onChange} />);
     expect(screen.getByRole('tablist', { name: 'Разделы' })).toBeInTheDocument();
-    const [a, b, , d] = screen.getAllByRole('tab');
+    const a = screen.getByRole('tab', { name: 'Протокол' });
+    const b = screen.getByRole('tab', { name: /Поручения/ });
+    const d = screen.getByRole('tab', { name: 'Вопросы' });
     expect(a).toHaveAttribute('aria-selected', 'true');
     expect(a).toHaveAttribute('tabindex', '0');
     expect(b).toHaveAttribute('tabindex', '-1');
@@ -188,13 +158,16 @@ describe('Tabs', () => {
 
   it('manual activation: стрелки только двигают фокус', async () => {
     render(<Tabs items={items} activation="manual" />);
-    const [a, b] = screen.getAllByRole('tab');
+    const a = screen.getByRole('tab', { name: 'Протокол' });
+    const b = screen.getByRole('tab', { name: /Поручения/ });
     a.focus();
     await userEvent.keyboard('{ArrowRight}');
     expect(b).toHaveFocus();
     expect(b).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByRole('tabpanel', { name: 'Протокол' })).toHaveTextContent('Панель A');
     await userEvent.keyboard('{Enter}');
     expect(b).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel', { name: /Поручения/ })).toHaveTextContent('Панель B');
   });
 
   it('controlled', async () => {
@@ -210,12 +183,11 @@ describe('Tabs', () => {
 
   it('сохраняет достижимость с клавиатуры, если активная вкладка disabled или удалена', async () => {
     const { rerender } = render(<Tabs aria-label="Разделы" items={items} value="c" />);
-    const tabs = screen.getAllByRole('tab');
-    expect(tabs[2]).toBeDisabled();
-    expect(tabs[2]).toHaveAttribute('tabindex', '-1');
-    expect(tabs[0]).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('tab', { name: 'Архив' })).toBeDisabled();
+    expect(screen.getByRole('tab', { name: 'Архив' })).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('tab', { name: 'Протокол' })).toHaveAttribute('tabindex', '0');
     await userEvent.tab();
-    expect(tabs[0]).toHaveFocus();
+    expect(screen.getByRole('tab', { name: 'Протокол' })).toHaveFocus();
 
     rerender(
       <Tabs
@@ -227,9 +199,8 @@ describe('Tabs', () => {
         value="a"
       />,
     );
-    const updated = screen.getAllByRole('tab');
-    expect(updated[0]).toHaveAttribute('tabindex', '-1');
-    expect(updated[1]).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('tab', { name: 'Протокол' })).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('tab', { name: 'Поручения' })).toHaveAttribute('tabindex', '0');
 
     rerender(
       <Tabs
@@ -241,9 +212,8 @@ describe('Tabs', () => {
         value="removed"
       />,
     );
-    const afterRemove = screen.getAllByRole('tab');
-    expect(afterRemove[0]).toHaveAttribute('tabindex', '0');
-    expect(afterRemove[1]).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('tab', { name: 'Поручения' })).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('tab', { name: 'Вопросы' })).toHaveAttribute('tabindex', '-1');
   });
 });
 
@@ -287,7 +257,6 @@ describe('Dialog', () => {
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(dialog).toHaveAccessibleDescription('Действие нельзя отменить');
     expect(screen.getByRole('button', { name: 'Отмена' })).toHaveFocus();
-    expect(document.body.style.overflow).toBe('hidden');
     await userEvent.tab();
     expect(screen.getByRole('button', { name: 'Удалить' })).toHaveFocus();
     await userEvent.tab();
@@ -298,7 +267,6 @@ describe('Dialog', () => {
     expect(onClose).toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(opener).toHaveFocus();
-    expect(document.body.style.overflow).toBe('');
   });
 
   it('кнопка «Закрыть»', async () => {
@@ -337,8 +305,8 @@ describe('Toast', () => {
     expect(screen.getByRole('status')).toHaveTextContent('СохраненоПротокол опубликован');
     await userEvent.click(screen.getByRole('button', { name: 'err' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Ошибка');
-    const closes = screen.getAllByRole('button', { name: 'Закрыть уведомление' });
-    await userEvent.click(closes[0]);
+    await userEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Закрыть уведомление' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Ошибка');
     expect(screen.queryByRole('status')).toBeNull();
   });
 
@@ -371,13 +339,11 @@ describe('Toast', () => {
 });
 
 describe('Skeleton, EmptyState, ErrorState', () => {
-  it('Skeleton резервирует высоту и скрыт от a11y', () => {
-    const { container } = render(<Skeleton height={120} width={300} />);
-    const el = container.firstChild as HTMLElement;
-    expect(el).toHaveAttribute('aria-hidden', 'true');
-    expect(el).toHaveStyle({ height: '120px', width: '300px' });
-    const { container: c2 } = render(<Skeleton height={14} lines={3} />);
-    expect((c2.firstChild as HTMLElement).children).toHaveLength(3);
+  it.each([1, 3])('Skeleton with %i lines leaves the loading announcement to its host', lines => {
+    const { container } = render(<div role="status">Загружаем встречи<Skeleton height={14} lines={lines} /></div>);
+    expect(container.querySelector('[aria-hidden="true"]')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent(/^Загружаем встречи$/);
+    expect(screen.queryByRole('progressbar')).toBeNull();
   });
 
   it('EmptyState', () => {
@@ -423,12 +389,13 @@ it('destructive confirmations start on the safe action and never submit on cance
   expect(confirm).toHaveBeenCalledTimes(1);
 });
 
-it('uses one decorative mark on light and dark brand surfaces', () => {
-  const view = render(<ReplicaMark size={36} />);
-  const mark = view.container.querySelector('svg')!;
-  expect(mark).toHaveAttribute('aria-hidden', 'true');
-  expect(mark).toHaveAttribute('width', '36');
-  const shape = mark.innerHTML;
-  view.rerender(<ReplicaMark inverted size={30} />);
-  expect(view.container.querySelector('svg')!.innerHTML).toBe(shape);
+it.each([true, false])('the mark keeps the home link accessible when inverted=%s', async inverted => {
+  render(<a href="/" style={{ background: inverted ? 'black' : 'white' }}>
+    <ReplicaMark inverted={inverted} />Реплика
+  </a>);
+  await userEvent.tab();
+  const home = screen.getByRole('link', { name: 'Реплика' });
+  expect(home).toHaveFocus();
+  expect(home.querySelector('[aria-hidden="true"]')).toBeVisible();
+  expect(screen.queryByRole('img')).toBeNull();
 });

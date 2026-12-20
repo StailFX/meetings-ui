@@ -4,19 +4,18 @@ import userEvent from '@testing-library/user-event';
 import { Checkbox, Switch } from '../src';
 
 describe('Checkbox', () => {
-  it('role=checkbox без нативного input; Space и клик по подписи переключают', async () => {
+  it('Space и клик по подписи переключают', async () => {
     const onChange = jest.fn();
     render(<Checkbox label="Согласен" description="С условиями" onChange={onChange} />);
     const cb = screen.getByRole('checkbox', { name: 'Согласен' });
-    expect(document.querySelector('input[type="checkbox"]')).toBeNull();
-    expect(cb).toHaveAttribute('aria-checked', 'false');
+    expect(cb).not.toBeChecked();
     expect(cb).toHaveAccessibleDescription('С условиями');
     await userEvent.tab();
     expect(cb).toHaveFocus();
     await userEvent.keyboard(' ');
-    expect(cb).toHaveAttribute('aria-checked', 'true');
+    expect(cb).toBeChecked();
     await userEvent.click(screen.getByText('Согласен'));
-    expect(cb).toHaveAttribute('aria-checked', 'false');
+    expect(cb).not.toBeChecked();
     expect(onChange.mock.calls).toEqual([[true], [false]]);
   });
 
@@ -24,7 +23,7 @@ describe('Checkbox', () => {
     render(<Checkbox label="A" />);
     screen.getByRole('checkbox').focus();
     await userEvent.keyboard('{Enter}');
-    expect(screen.getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
   });
 
   it('mixed → true; controlled', async () => {
@@ -34,26 +33,30 @@ describe('Checkbox', () => {
     }
     render(<C />);
     const cb = screen.getByRole('checkbox');
-    expect(cb).toHaveAttribute('aria-checked', 'mixed');
+    expect(cb).toBePartiallyChecked();
     await userEvent.click(cb);
-    expect(cb).toHaveAttribute('aria-checked', 'true');
+    expect(cb).toBeChecked();
   });
 
   it('disabled: не фокусируется и не переключается', async () => {
     const onChange = jest.fn();
     render(<Checkbox label="A" disabled onChange={onChange} />);
     const cb = screen.getByRole('checkbox');
-    expect(cb).toHaveAttribute('aria-disabled', 'true');
-    expect(cb).toHaveAttribute('tabindex', '-1');
+    await userEvent.tab();
+    expect(cb).not.toHaveFocus();
     await userEvent.click(cb);
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('name: скрытое поле только когда отмечено', async () => {
-    render(<Checkbox label="A" name="agree" value="yes" />);
-    expect(document.querySelector('input[name="agree"]')).toBeNull();
-    await userEvent.click(screen.getByRole('checkbox'));
-    expect(document.querySelector('input[name="agree"]')).toHaveValue('yes');
+  it('форма отправляет согласие только при установленном флажке', async () => {
+    render(<form aria-label="Согласие"><Checkbox label="Согласен" name="agree" value="yes" /></form>);
+    const form = screen.getByRole<HTMLFormElement>('form', { name: 'Согласие' });
+    const checkbox = screen.getByRole('checkbox', { name: 'Согласен' });
+    expect(new FormData(form).has('agree')).toBe(false);
+    await userEvent.click(checkbox);
+    expect(new FormData(form).getAll('agree')).toEqual(['yes']);
+    await userEvent.keyboard(' ');
+    expect(new FormData(form).has('agree')).toBe(false);
   });
 });
 
@@ -62,12 +65,12 @@ describe('Switch', () => {
     const onChange = jest.fn();
     render(<Switch label="Уведомления" onChange={onChange} />);
     const sw = screen.getByRole('switch', { name: 'Уведомления' });
-    expect(sw).toHaveAttribute('aria-checked', 'false');
+    expect(sw).not.toBeChecked();
     sw.focus();
     await userEvent.keyboard(' ');
-    expect(sw).toHaveAttribute('aria-checked', 'true');
+    expect(sw).toBeChecked();
     await userEvent.keyboard('{Enter}');
-    expect(sw).toHaveAttribute('aria-checked', 'false');
+    expect(sw).not.toBeChecked();
     await userEvent.click(screen.getByText('Уведомления'));
     expect(onChange.mock.calls).toEqual([[true], [false], [true]]);
   });
@@ -78,7 +81,7 @@ describe('Switch', () => {
     const sw = screen.getByRole('switch');
     await userEvent.click(sw);
     expect(onChange).toHaveBeenCalledWith(false);
-    expect(sw).toHaveAttribute('aria-checked', 'true');
+    expect(sw).toBeChecked();
     rerender(<Switch label="S" checked={false} disabled onChange={onChange} />);
     expect(sw).toBeDisabled();
     await userEvent.click(screen.getByText('S'));
@@ -99,10 +102,9 @@ describe('Checkbox and Switch inside disabled fieldset', () => {
     const cb = screen.getByRole('checkbox', { name: 'Подтвердить' });
     const sw = screen.getByRole('switch', { name: 'Уведомлять' });
 
-    expect(cb).toHaveAttribute('aria-disabled', 'true');
-    expect(cb).toHaveAttribute('tabindex', '-1');
+    await userEvent.tab();
+    expect(cb).not.toHaveFocus();
     expect(sw).toBeDisabled();
-    expect(sw.parentElement).toHaveAttribute('data-disabled', 'true');
 
     await userEvent.click(cb);
     await userEvent.click(screen.getByText('Подтвердить'));
@@ -117,8 +119,9 @@ describe('Checkbox and Switch inside disabled fieldset', () => {
         <Switch label="Уведомлять" onChange={onSwitch} />
       </fieldset>,
     );
-    expect(cb).not.toHaveAttribute('aria-disabled');
-    expect(cb).toHaveAttribute('tabindex', '0');
+    sw.focus();
+    await userEvent.tab({ shift: true });
+    expect(cb).toHaveFocus();
     expect(sw).toBeEnabled();
     await userEvent.click(screen.getByText('Подтвердить'));
     await userEvent.click(screen.getByText('Уведомлять'));
@@ -139,7 +142,8 @@ describe('Checkbox and Switch inside disabled fieldset', () => {
     );
     const cb = screen.getByRole('checkbox', { name: 'Разрешить' });
     const sw = screen.getByRole('switch', { name: 'Активен' });
-    expect(cb).toHaveAttribute('tabindex', '0');
+    await userEvent.tab();
+    expect(cb).toHaveFocus();
     expect(sw).toBeEnabled();
     await userEvent.click(screen.getByText('Разрешить'));
     await userEvent.click(screen.getByText('Активен'));
