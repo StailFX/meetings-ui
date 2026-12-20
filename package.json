@@ -42,7 +42,8 @@
     "guard": "node bin/replica-ui-guard.mjs src",
     "test": "npm run guard && jest --runInBand --coverage",
     "build": "vite build && tsc -p tsconfig.build.json",
-    "test:coverage": "npm run guard && jest --runInBand --coverage"
+    "test:coverage": "npm run guard && jest --runInBand --coverage",
+    "test:browser": "node --experimental-strip-types --test tests/display.browser.ts"
   },
   "peerDependencies": {
     "@emotion/react": "^11.14.0",
