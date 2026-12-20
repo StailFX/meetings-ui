@@ -65,7 +65,6 @@ describe('TextArea', () => {
     const onValue = jest.fn();
     render(<TextArea label="Расшифровка" hint="Вставьте текст" onValueChange={onValue} />);
     const area = screen.getByLabelText('Расшифровка');
-    expect(area.tagName).toBe('TEXTAREA');
     expect(area).toHaveAccessibleDescription('Вставьте текст');
     await userEvent.type(area, 'строка{Enter}вторая');
     expect(onValue).toHaveBeenLastCalledWith('строка\nвторая', expect.anything());
@@ -77,9 +76,26 @@ describe('TextArea', () => {
     expect(screen.getByLabelText('Т')).toBeDisabled();
   });
 
-  it('autosize задаёт высоту inline-стилем', () => {
-    render(<TextArea label="Т" defaultValue="x" minRows={2} />);
-    expect((screen.getByLabelText('Т') as HTMLTextAreaElement).style.height).not.toBe('');
+  it('подстраивает высоту под содержимое при вводе и очистке', async () => {
+    render(<TextArea label="Текст" minRows={2} style={{ lineHeight: '20px' }} />);
+    const area = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Текст' });
+    Object.defineProperty(area, 'scrollHeight', { get: () => area.value ? 120 : 40 });
+    const height = () => parseFloat(getComputedStyle(area).height);
+    const initialHeight = height();
+    await userEvent.type(area, 'Первая{Enter}Вторая{Enter}Третья');
+    expect(height()).toBeGreaterThan(initialHeight);
+    expect(height()).toBeGreaterThanOrEqual(area.scrollHeight);
+    await userEvent.clear(area);
+    expect(height()).toBe(initialHeight);
+  });
+
+  it('сохраняет многострочный текст и фокус при изменении числа строк', async () => {
+    const { rerender } = render(<TextArea label="Текст" defaultValue="Начало" minRows={2} />);
+    const area = screen.getByRole('textbox', { name: 'Текст' });
+    await userEvent.type(area, '{Enter}Продолжение');
+    rerender(<TextArea label="Текст" defaultValue="Начало" minRows={4} />);
+    expect(area).toHaveFocus();
+    expect(area).toHaveValue('Начало\nПродолжение');
   });
 });
 

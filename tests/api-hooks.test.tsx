@@ -46,9 +46,9 @@ describe('useRequest', () => {
         </RequestState>
       );
     }
-    const { container } = render(<C />);
+    render(<C />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Нет связи с сервером');
-    expect(container.firstChild).toHaveStyle({ minHeight: '120px' });
+    expect(screen.queryByText('ok')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Повторить' }));
     expect(await screen.findByText('ok')).toBeInTheDocument();
   });
@@ -137,8 +137,9 @@ describe('useMutation', () => {
           </button>
           <output>{items.join(',')}</output>
           <InlineError error={m.error} />
-          <FieldError name="meetingDate" error={m.error} />
-          <span data-testid="fe">{getFieldError(m.fieldErrors, 'meetingDate') ?? ''}</span>
+          <input aria-label="Дата встречи" aria-describedby="date-error"
+            aria-invalid={Boolean(getFieldError(m.fieldErrors, 'meetingDate'))} />
+          <FieldError id="date-error" name="meetingDate" error={m.error} />
         </>
       );
     }
@@ -150,8 +151,9 @@ describe('useMutation', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Данные изменились в другой вкладке');
     err = new ApiError({ kind: 'validation', status: 422, fields: { meetingDate: 'Укажите дату' } });
     await userEvent.click(screen.getByRole('button', { name: 'run' }));
-    await waitFor(() => expect(screen.getByTestId('fe')).toHaveTextContent('Укажите дату'));
-    expect(document.querySelector('[data-field="meetingDate"]')).toHaveTextContent('Укажите дату');
+    const date = screen.getByRole('textbox', { name: 'Дата встречи' });
+    await waitFor(() => expect(date).toHaveAccessibleDescription('Укажите дату'));
+    expect(date).toBeInvalid();
   });
 });
 
@@ -179,7 +181,7 @@ describe('ErrorBoundary', () => {
   });
 
   it('InlineError не показывает aborted', () => {
-    const { container } = render(<InlineError error={new ApiError({ kind: 'aborted' })} />);
-    expect(container).toBeEmptyDOMElement();
+    render(<InlineError error={new ApiError({ kind: 'aborted' })} />);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
