@@ -40,8 +40,9 @@
     "dev": "vite --config vite.demo.config.mjs --port 5180",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
     "guard": "node bin/replica-ui-guard.mjs src",
-    "test": "npm run guard && jest --runInBand",
-    "build": "vite build && tsc -p tsconfig.build.json"
+    "test": "npm run guard && jest --runInBand --coverage",
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "test:coverage": "npm run guard && jest --runInBand --coverage"
   },
   "peerDependencies": {
     "@emotion/react": "^11.14.0",
