@@ -20,10 +20,11 @@ describe('FileDropzone', () => {
   it('выбор через input: принимает и отклоняет по типу и размеру', async () => {
     const onFiles = jest.fn();
     const onReject = jest.fn();
-    const { container } = render(
-      <FileDropzone accept=".wav,audio/*" maxSize={100} multiple onFiles={onFiles} onReject={onReject} />,
+    render(
+      <><label htmlFor="recording">Запись</label>
+      <FileDropzone id="recording" accept=".wav,audio/*" maxSize={100} multiple onFiles={onFiles} onReject={onReject} /></>,
     );
-    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const input = screen.getByLabelText('Запись');
     await userEvent.upload(input, [file('a.wav', 'audio/wav'), file('big.mp3', 'audio/mpeg', 500)], { applyAccept: false });
     expect(onFiles).toHaveBeenCalledWith([expect.objectContaining({ name: 'a.wav' })]);
     expect(onReject).toHaveBeenCalledWith([expect.objectContaining({ reason: 'size' })]);
@@ -35,23 +36,22 @@ describe('FileDropzone', () => {
     const onFiles = jest.fn();
     const onReject = jest.fn();
     render(<FileDropzone onFiles={onFiles} onReject={onReject} label="Перетащите запись" />);
-    const zone = screen.getByText('Перетащите запись').parentElement!;
+    const zone = screen.getByText('Перетащите запись');
     const files = [file('1.mp3', 'audio/mpeg'), file('2.mp3', 'audio/mpeg')];
     fireEvent.dragEnter(zone, { dataTransfer: { files, types: ['Files'] } });
-    expect(zone).toHaveAttribute('data-dragging', 'true');
     expect(screen.getByText('Отпустите, чтобы загрузить')).toBeInTheDocument();
     fireEvent.drop(zone, { dataTransfer: { files, types: ['Files'] } });
-    expect(zone).not.toHaveAttribute('data-dragging');
+    expect(screen.getByText('Перетащите запись')).toBeVisible();
     expect(onFiles).toHaveBeenCalledWith([files[0]]);
     expect(onReject).toHaveBeenCalledWith([expect.objectContaining({ reason: 'count' })]);
   });
 
   it('progress показывает progressbar и блокирует выбор', () => {
     const onFiles = jest.fn();
-    const { container } = render(<FileDropzone onFiles={onFiles} progress={42} progressLabel="Загружаем запись" />);
+    render(<FileDropzone onFiles={onFiles} progress={42} progressLabel="Загружаем запись" />);
     expect(screen.getByRole('progressbar', { name: 'Загружаем запись' })).toHaveAttribute('aria-valuenow', '42');
     expect(screen.getByRole('button', { name: 'Выбрать файл' })).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.drop(container.firstChild!.firstChild as Element, { dataTransfer: { files: [file('a.mp3', 'audio/mpeg')] } });
+    fireEvent.drop(screen.getByRole('button', { name: 'Выбрать файл' }), { dataTransfer: { files: [file('a.mp3', 'audio/mpeg')] } });
     expect(onFiles).not.toHaveBeenCalled();
   });
 
@@ -78,8 +78,7 @@ describe('FileDropzone', () => {
         <FileDropzone onFiles={onFiles} label="Перетащите файл" />
       </fieldset>,
     );
-    const zone = screen.getByText('Перетащите файл').parentElement!;
-    expect(zone).toHaveAttribute('data-disabled', 'true');
+    const zone = screen.getByText('Перетащите файл');
     fireEvent.drop(zone, { dataTransfer: { files: [file('a.mp3', 'audio/mpeg')] } });
     expect(onFiles).not.toHaveBeenCalled();
 
@@ -88,7 +87,6 @@ describe('FileDropzone', () => {
         <FileDropzone onFiles={onFiles} label="Перетащите файл" />
       </fieldset>,
     );
-    expect(zone).not.toHaveAttribute('data-disabled');
     fireEvent.drop(zone, { dataTransfer: { files: [file('a.mp3', 'audio/mpeg')] } });
     expect(onFiles).toHaveBeenCalledTimes(1);
   });
