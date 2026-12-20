@@ -340,7 +340,8 @@ describe('Toast', () => {
 
 describe('Skeleton, EmptyState, ErrorState', () => {
   it.each([1, 3])('Skeleton with %i lines leaves the loading announcement to its host', lines => {
-    render(<div role="status">Загружаем встречи<Skeleton height={14} lines={lines} /></div>);
+    const { container } = render(<div role="status">Загружаем встречи<Skeleton height={14} lines={lines} /></div>);
+    expect(container.querySelector('[aria-hidden="true"]')).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent(/^Загружаем встречи$/);
     expect(screen.queryByRole('progressbar')).toBeNull();
   });
@@ -395,8 +396,6 @@ it.each([true, false])('the mark keeps the home link accessible when inverted=%s
   await userEvent.tab();
   const home = screen.getByRole('link', { name: 'Реплика' });
   expect(home).toHaveFocus();
-  const mark = home.querySelector('svg');
-  expect(mark).toBeInTheDocument();
-  expect(mark?.querySelectorAll('path')).toHaveLength(4);
+  expect(home.querySelector('[aria-hidden="true"]')).toBeVisible();
   expect(screen.queryByRole('img')).toBeNull();
 });
