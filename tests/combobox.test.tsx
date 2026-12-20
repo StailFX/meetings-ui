@@ -18,7 +18,9 @@ describe('Combobox', () => {
     expect(input).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(input);
     expect(input).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getAllByRole('option')).toHaveLength(4);
+    const list = screen.getByRole('listbox', { name: 'Часовой пояс' });
+    expect(input).toHaveAttribute('aria-controls', list.id);
+    expect(screen.getByRole('option', { name: /Moscow/ })).toBeVisible();
   });
 
   it('фильтрует по вводу и ключевым словам, ArrowDown + Enter выбирает', async () => {
@@ -26,19 +28,31 @@ describe('Combobox', () => {
     render(<Combobox label="Пояс" options={zones} onChange={onChange} />);
     const input = screen.getByRole('combobox');
     await userEvent.type(input, 'екат');
-    expect(screen.getAllByRole('option')).toHaveLength(1);
+    const match = screen.getByRole('option', { name: /Yekaterinburg/ });
+    expect(match).toBeVisible();
+    expect(screen.queryByRole('option', { name: /Novosibirsk/ })).toBeNull();
     await userEvent.keyboard('{ArrowDown}');
-    expect(input).toHaveAttribute('aria-activedescendant', screen.getByRole('option').id);
+    expect(input).toHaveAttribute('aria-activedescendant', match.id);
     await userEvent.keyboard('{Enter}');
     expect(onChange).toHaveBeenCalledWith('Asia/Yekaterinburg');
     expect(input).toHaveValue('Asia/Yekaterinburg (UTC+05:00)');
     expect(input).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('поиск по слову из value (с подчёркиванием/слэшем)', async () => {
-    render(<Combobox label="Пояс" options={zones} />);
-    await userEvent.type(screen.getByRole('combobox'), 'asia novo');
-    expect(screen.getAllByRole('option')).toHaveLength(1);
+  it('находит пояс по словам из идентификатора и выбирает его по Enter', async () => {
+    const onChange = jest.fn();
+    const options = [
+      { value: 'America/Los_Angeles', label: 'Лос-Анджелес' },
+      { value: 'America/New_York', label: 'Нью-Йорк' },
+    ];
+    render(<Combobox label="Пояс" options={options} onChange={onChange} />);
+    const input = screen.getByRole('combobox');
+    await userEvent.type(input, 'america new york');
+    expect(screen.getByRole('option', { name: 'Нью-Йорк' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'Лос-Анджелес' })).toBeNull();
+    await userEvent.keyboard('{Enter}');
+    expect(onChange).toHaveBeenCalledWith('America/New_York');
+    expect(input).toHaveValue('Нью-Йорк');
   });
 
   it('пустой результат показывает текст, Escape возвращает выбранное', async () => {
@@ -73,7 +87,7 @@ describe('Combobox', () => {
     const input = screen.getByRole('combobox');
     input.focus();
     await userEvent.keyboard('{ArrowUp}');
-    expect(input).toHaveAttribute('aria-activedescendant', screen.getAllByRole('option')[3].id);
+    expect(input).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: /^UTC / }).id);
   });
 
   it('disabled', () => {
@@ -86,13 +100,12 @@ describe('Combobox', () => {
     const input = screen.getByRole('combobox');
     input.focus();
     await userEvent.keyboard('{ArrowDown}');
-    const opts = screen.getAllByRole('option');
-    expect(input).toHaveAttribute('aria-activedescendant', opts[2].id);
+    expect(input).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: /Novosibirsk/ }).id);
     await userEvent.keyboard('{ArrowDown}');
-    expect(input).toHaveAttribute('aria-activedescendant', opts[3].id);
+    expect(input).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: /^UTC / }).id);
     await userEvent.keyboard('{Escape}');
     await userEvent.keyboard('{ArrowUp}');
-    expect(input).toHaveAttribute('aria-activedescendant', screen.getAllByRole('option')[2].id);
+    expect(input).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: /Novosibirsk/ }).id);
   });
 
   it('Enter после ввода фильтра выбирает первый подходящий вариант и не отправляет форму', async () => {

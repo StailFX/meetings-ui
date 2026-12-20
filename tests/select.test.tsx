@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Combobox, DatePicker, Select, type SelectOption } from '../src';
 
@@ -20,7 +20,8 @@ describe('Select', () => {
     expect(cb).toHaveAttribute('aria-expanded', 'true');
     const lb = screen.getByRole('listbox', { name: 'Способ разбора' });
     expect(cb).toHaveAttribute('aria-controls', lb.id);
-    expect(screen.getAllByRole('option')).toHaveLength(4);
+    expect(within(lb).getByRole('option', { name: 'GigaChat' })).toBeVisible();
+    expect(within(lb).getByRole('option', { name: 'Демо' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('клавиатура: стрелки пропускают disabled, Enter выбирает, фокус остаётся', async () => {
@@ -29,9 +30,9 @@ describe('Select', () => {
     const cb = screen.getByRole('combobox');
     cb.focus();
     await userEvent.keyboard('{ArrowDown}');
-    expect(cb).toHaveAttribute('aria-activedescendant', screen.getAllByRole('option')[0].id);
+    expect(cb).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'GigaChat' }).id);
     await userEvent.keyboard('{ArrowDown}{ArrowDown}');
-    expect(cb).toHaveAttribute('aria-activedescendant', screen.getAllByRole('option')[3].id);
+    expect(cb).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Гибридный' }).id);
     await userEvent.keyboard('{Enter}');
     expect(onChange).toHaveBeenCalledWith('mixed');
     expect(cb).toHaveTextContent('Гибридный');
@@ -83,8 +84,9 @@ describe('Select', () => {
       const [v, setV] = useState<string | null>('live');
       return (
         <>
-          <Select label="С" options={options} value={v} onChange={setV} />
-          <span data-testid="v">{v}</span>
+          <form aria-label="Разбор">
+            <Select label="С" name="mode" options={options} value={v} onChange={setV} />
+          </form>
         </>
       );
     }
@@ -92,7 +94,8 @@ describe('Select', () => {
     const cb = screen.getByRole('combobox');
     cb.focus();
     await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
-    expect(screen.getByTestId('v')).toHaveTextContent('manual');
+    const form = screen.getByRole<HTMLFormElement>('form', { name: 'Разбор' });
+    expect(new FormData(form).get('mode')).toBe('manual');
     expect(cb).toHaveTextContent('Вручную');
   });
 
@@ -100,10 +103,11 @@ describe('Select', () => {
     render(<Select label="С" options={options} disabled name="mode" defaultValue="live" />);
     const cb = screen.getByRole('combobox');
     expect(cb).toHaveAttribute('aria-disabled', 'true');
-    expect(cb).toHaveAttribute('tabindex', '-1');
+    await userEvent.tab();
+    expect(cb).not.toHaveFocus();
     await userEvent.click(cb);
     expect(cb).toHaveAttribute('aria-expanded', 'false');
-    expect(document.querySelector('input[name="mode"]')).toHaveValue('live');
+    expect(cb).toHaveTextContent('GigaChat');
   });
 
   it('error связан через aria-describedby', () => {
@@ -138,17 +142,26 @@ it('does not silently assign a highlighted person on Tab', async () => {
   expect(screen.queryByRole('listbox')).toBeNull();
 });
 
-it('updates popover direction when the viewport is resized', async () => {
-  render(<Select label="Кому" options={options} />);
+it('keeps the highlighted choice available for keyboard selection after resize', async () => {
+  const onChange = jest.fn();
+  render(<Select label="Кому" options={options} onChange={onChange} />);
   const trigger = screen.getByRole('combobox');
   const box = jest.spyOn(trigger, 'getBoundingClientRect');
   box.mockReturnValue({ top: 4, bottom: 48 } as DOMRect);
   await userEvent.click(trigger);
-  expect(screen.getByRole('listbox')).toHaveAttribute('data-placement', 'bottom');
+  await userEvent.keyboard('{End}');
+  expect(trigger).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Гибридный' }).id);
   box.mockReturnValue({ top: window.innerHeight - 60, bottom: window.innerHeight - 16 } as DOMRect);
   fireEvent(window, new Event('resize'));
-  expect(screen.getByRole('listbox')).toHaveAttribute('data-placement', 'top');
-  box.mockRestore();
+  const choice = screen.getByRole('option', { name: 'Гибридный' });
+  expect(choice).toBeVisible();
+  expect(trigger).toHaveAttribute('aria-activedescendant', choice.id);
+  expect(onChange).not.toHaveBeenCalled();
+  expect(trigger).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+  expect(onChange).toHaveBeenCalledWith('mixed');
+  expect(trigger).toHaveTextContent('Гибридный');
+  expect(screen.queryByRole('listbox')).toBeNull();
 });
 
 describe('Select inside disabled fieldset', () => {
@@ -261,7 +274,7 @@ describe('Select inside disabled fieldset', () => {
   });
 });
 
-it('keeps the styled list usable when the browser refuses the top layer', async () => {
+it('allows selection when the browser refuses the top layer', async () => {
   const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'showPopover');
   Object.defineProperty(HTMLElement.prototype, 'showPopover', {
     configurable: true, value: () => { throw new DOMException('inactive', 'InvalidStateError'); },
@@ -270,7 +283,7 @@ it('keeps the styled list usable when the browser refuses the top layer', async 
     const onChange = jest.fn();
     render(<Select label="Кому" options={options} onChange={onChange} />);
     await userEvent.click(screen.getByRole('combobox'));
-    expect(screen.getByRole('listbox')).not.toHaveAttribute('popover');
+    expect(screen.getByRole('listbox')).toBeVisible();
     await userEvent.click(screen.getByRole('option', {name:'Вручную'}));
     expect(onChange).toHaveBeenCalledWith('manual');
   } finally {

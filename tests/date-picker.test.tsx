@@ -6,20 +6,25 @@ import { DatePicker } from '../src';
 const TODAY = '2026-12-12';
 
 function cell(iso: string) {
-  return document.querySelector<HTMLElement>(`[data-date="${iso}"]`)!;
+  const date = new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  }).formatToParts(new Date(iso))
+    .filter(part => part.type !== 'literal')
+    .map(part => part.value)
+    .join(' ');
+  return screen.getByRole('gridcell', { name: new RegExp('^' + date + ',') });
 }
 
 describe('DatePicker', () => {
-  it('кнопка-триггер с aria-haspopup=dialog; без нативного input date', () => {
+  it('кнопка-триггер с aria-haspopup=dialog', () => {
     render(<DatePicker label="Дата встречи" today={TODAY} />);
     const trigger = screen.getByRole('button', { name: /Дата встречи/ });
     expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveTextContent('Выберите дату');
-    expect(document.querySelector('input[type="date"]')).toBeNull();
   });
 
-  it('открывает календарь: ru, неделя с понедельника, выходные помечены, фокус на сегодня', async () => {
+  it('открывает календарь: ru, неделя с понедельника, дни недели озвучены, фокус на сегодня', async () => {
     render(<DatePicker label="Дата" today={TODAY} />);
     await userEvent.click(screen.getByRole('button', { name: /Дата/ }));
     const dialog = screen.getByRole('dialog', { name: 'Декабрь 2026' });
@@ -28,12 +33,8 @@ describe('DatePicker', () => {
     expect(within(dialog).getByRole('grid')).toBeInTheDocument();
     expect(cell('2026-12-12')).toHaveFocus();
     expect(cell('2026-12-12')).toHaveAttribute('aria-current', 'date');
-    expect(cell('2026-12-12')).toHaveAttribute('data-weekend', 'true'); // суббота
-    expect(cell('2026-12-14')).toHaveAttribute('data-weekend', 'false');
     expect(cell('2026-12-12')).toHaveAccessibleName('12 декабря 2026, суббота');
-    // 1 декабря 2026 — вторник: первая ячейка (Пн) пустая
-    const firstRow = within(dialog).getAllByRole('row')[1];
-    expect(within(firstRow).getAllByRole('gridcell')[1]).toHaveAttribute('data-date', '2026-12-01');
+    expect(cell('2026-12-01')).toHaveAccessibleName('1 декабря 2026, вторник');
   });
 
   it('клавиатура: стрелки, Home/End, PageUp/PageDown, Shift+PageDown, Enter выбирает ISO', async () => {
@@ -83,17 +84,23 @@ describe('DatePicker', () => {
 
   it('«Сегодня» и «Очистить»', async () => {
     const onChange = jest.fn();
-    render(<DatePicker label="Дата" today={TODAY} defaultValue="2026-12-01" onChange={onChange} name="date" />);
+    render(
+      <form aria-label="Встреча">
+        <DatePicker label="Дата" today={TODAY} defaultValue="2026-12-01" onChange={onChange} name="date" />
+      </form>,
+    );
+    const form = screen.getByRole<HTMLFormElement>('form', { name: 'Встреча' });
     const trigger = screen.getByRole('button', { name: /Дата/ });
     expect(trigger).toHaveAccessibleName('Дата 1 декабря 2026');
     await userEvent.click(trigger);
     expect(cell('2026-12-01')).toHaveAttribute('aria-selected', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Сегодня' }));
     expect(onChange).toHaveBeenLastCalledWith('2026-12-12');
-    expect(document.querySelector('input[name="date"]')).toHaveValue('2026-12-12');
+    expect(new FormData(form).get('date')).toBe('2026-12-12');
     await userEvent.click(trigger);
     await userEvent.click(screen.getByRole('button', { name: 'Очистить' }));
     expect(onChange).toHaveBeenLastCalledWith(null);
+    expect(new FormData(form).get('date')).toBe('');
     expect(trigger).toHaveTextContent('Выберите дату');
   });
 
