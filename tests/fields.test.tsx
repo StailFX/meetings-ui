@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { createRef, useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SearchField, PasswordField, TextArea, TextField } from '../src';
@@ -100,12 +100,14 @@ describe('TextArea', () => {
 });
 
 it('offers a labelled clear action only for editable, nonempty search and restores focus', async () => {
+  const inputRef = createRef<HTMLInputElement>();
   function Search() {
     const [query, setQuery] = useState('');
-    return <SearchField label="Поиск" value={query} onValueChange={setQuery} />;
+    return <SearchField ref={inputRef} label="Поиск" value={query} onValueChange={setQuery} />;
   }
   const view = render(<Search />);
   const field = screen.getByRole('searchbox');
+  expect(inputRef.current).toBe(field);
   const clear = () => screen.queryByRole('button', { name: 'Очистить поиск' });
   expect(clear()).toBeNull();
   await userEvent.type(field, 'Встреча');

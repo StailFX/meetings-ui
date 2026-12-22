@@ -66,9 +66,34 @@ describe('TagInput', () => {
     expect(tags()).toEqual(['X', 'Y']);
   });
 
-  it('disabled', () => {
-    render(<TagInput label="У" defaultValue={['А']} disabled />);
+  it('disabled и скрытые поля не попадают в FormData', () => {
+    const { rerender } = render(
+      <form aria-label="Форма тегов">
+        <TagInput label="У" name="members" defaultValue={['А']} disabled />
+      </form>,
+    );
+    const form = screen.getByRole<HTMLFormElement>('form', { name: 'Форма тегов' });
     expect(screen.getByLabelText('У')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Удалить А' })).toBeDisabled();
+    expect(new FormData(form).getAll('members')).toEqual([]);
+
+    rerender(
+      <form aria-label="Форма тегов">
+        <TagInput label="У" name="members" defaultValue={['А']} />
+      </form>,
+    );
+    expect(new FormData(form).getAll('members')).toEqual(['А']);
+  });
+
+  it('клик по удалению тега при набранном черновике не теряет ввод и сохраняет фокус', async () => {
+    render(<TagInput label="Участники" defaultValue={['Анна', 'Борис']} />);
+    const input = screen.getByLabelText('Участники');
+    await userEvent.type(input, 'Виктор');
+    await userEvent.click(screen.getByRole('button', { name: 'Удалить Анна' }));
+    expect(tags()).toEqual(['Борис']);
+    expect(input).toHaveValue('Виктор');
+    expect(input).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(tags()).toEqual(['Борис', 'Виктор']);
   });
 });

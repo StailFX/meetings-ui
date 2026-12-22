@@ -17,4 +17,4 @@ export interface SearchFieldProps extends Omit<TextFieldProps, 'type' | 'default
     clearLabel?: string;
 }
 /** Поиск с единым действием очистки и возвратом фокуса к строке. */
-export declare function SearchField({ value, onValueChange, clearLabel, ...props }: SearchFieldProps): import("@emotion/react/jsx-runtime").JSX.Element;
+export declare const SearchField: import("react").ForwardRefExoticComponent<SearchFieldProps & import("react").RefAttributes<HTMLInputElement>>;

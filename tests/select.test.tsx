@@ -16,6 +16,7 @@ describe('Select', () => {
     const cb = screen.getByRole('combobox', { name: 'Способ разбора' });
     expect(cb).toHaveAttribute('aria-haspopup', 'listbox');
     expect(cb).toHaveAttribute('aria-expanded', 'false');
+    expect(cb).not.toHaveAttribute('aria-controls');
     await userEvent.click(cb);
     expect(cb).toHaveAttribute('aria-expanded', 'true');
     const lb = screen.getByRole('listbox', { name: 'Способ разбора' });
@@ -67,6 +68,7 @@ describe('Select', () => {
     expect(cb).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Вручную' }).id);
     await userEvent.keyboard('{Escape}г');
     expect(cb).toHaveAttribute('aria-expanded', 'true');
+    expect(cb).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Гибридный' }).id);
   });
 
   it('клик по варианту; клик по disabled ничего не делает', async () => {
@@ -99,15 +101,37 @@ describe('Select', () => {
     expect(cb).toHaveTextContent('Вручную');
   });
 
-  it('disabled: не фокусируется и не открывается', async () => {
-    render(<Select label="С" options={options} disabled name="mode" defaultValue="live" />);
+  it('disabled: не фокусируется, не открывается и не попадает в FormData', async () => {
+    render(
+      <form aria-label="Отключённый селект">
+        <Select label="С" options={options} disabled name="mode" defaultValue="live" />
+      </form>,
+    );
+    const form = screen.getByRole<HTMLFormElement>('form', { name: 'Отключённый селект' });
     const cb = screen.getByRole('combobox');
     expect(cb).toHaveAttribute('aria-disabled', 'true');
+    expect(new FormData(form).has('mode')).toBe(false);
     await userEvent.tab();
     expect(cb).not.toHaveFocus();
     await userEvent.click(cb);
     expect(cb).toHaveAttribute('aria-expanded', 'false');
     expect(cb).toHaveTextContent('GigaChat');
+  });
+
+  it('если выбранная опция disabled, открывает на первой доступной; PageDown/PageUp перешагивают блоки disabled', async () => {
+    const many: SelectOption[] = Array.from({ length: 16 }, (_, i) => ({
+      value: `v${i}`,
+      label: `Вариант ${i}`,
+      disabled: i >= 1 && i <= 11,
+    }));
+    render(<Select label="Большой" options={many} defaultValue="v3" />);
+    const cb = screen.getByRole('combobox');
+    await userEvent.click(cb);
+    expect(cb).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Вариант 0' }).id);
+    await userEvent.keyboard('{PageDown}');
+    expect(cb).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Вариант 12' }).id);
+    await userEvent.keyboard('{PageUp}');
+    expect(cb).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Вариант 0' }).id);
   });
 
   it('error связан через aria-describedby', () => {

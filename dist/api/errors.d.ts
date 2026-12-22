@@ -1,8 +1,6 @@
-export type ApiErrorKind = 'network' | 'timeout' | 'aborted' | 'unauthorized' | 'forbidden' | 'not_found' | 'conflict' | 'validation' | 'rate_limited' | 'provider' | 'server' | 'bad_response';
-/** Тексты по умолчанию: всегда по-русски, без URL, HTTP-кодов и стектрейсов. */
-export declare const DEFAULT_ERROR_MESSAGES: Record<ApiErrorKind, string>;
-/** Тексты для кодов провайдера (ProviderError на сервере). */
-export declare const PROVIDER_MESSAGES: Record<string, string>;
+import { type ApiErrorKind } from './errorMessages';
+export { DEFAULT_ERROR_MESSAGES, PROVIDER_MESSAGES, defaultMessage, isRetryableKind, kindForStatus, } from './errorMessages';
+export type { ApiErrorKind } from './errorMessages';
 export interface ApiErrorInit {
     kind: ApiErrorKind;
     status?: number;
@@ -29,9 +27,6 @@ export declare class ApiError extends Error {
     constructor(init: ApiErrorInit);
 }
 export declare function isApiError(e: unknown): e is ApiError;
-export declare function defaultMessage(kind: ApiErrorKind, code?: string, retryAfter?: number): string;
-export declare function isRetryableKind(kind: ApiErrorKind, status: number, code?: string): boolean;
-export declare function kindForStatus(status: number, code?: string): ApiErrorKind;
 /** detail сервера берётся только если это короткая строка без URL/трейсбэка/HTML. */
 export declare function safeDetail(detail: unknown): string | undefined;
 /** Retry-After: секунды или HTTP-дата. */

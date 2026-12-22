@@ -16,6 +16,7 @@ describe('Combobox', () => {
     const input = screen.getByRole('combobox', { name: 'Часовой пояс' });
     expect(input).toHaveAttribute('aria-autocomplete', 'list');
     expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(input).not.toHaveAttribute('aria-controls');
     await userEvent.click(input);
     expect(input).toHaveAttribute('aria-expanded', 'true');
     const list = screen.getByRole('listbox', { name: 'Часовой пояс' });
@@ -90,9 +91,14 @@ describe('Combobox', () => {
     expect(input).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: /^UTC / }).id);
   });
 
-  it('disabled', () => {
-    render(<Combobox label="Пояс" options={zones} disabled />);
+  it('disabled и исключён из FormData', () => {
+    render(
+      <form aria-label="Пояс">
+        <Combobox label="Пояс" name="tz" options={zones} defaultValue="UTC" disabled />
+      </form>,
+    );
     expect(screen.getByRole('combobox')).toBeDisabled();
+    expect(new FormData(screen.getByRole<HTMLFormElement>('form', { name: 'Пояс' })).has('tz')).toBe(false);
   });
 
   it('ArrowDown и ArrowUp при закрытом списке с выбранным значением открывают на текущем, а не на первом', async () => {

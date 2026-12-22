@@ -1,8 +1,8 @@
-import { css } from '@emotion/react';
-import { useId, type ReactNode, type MouseEvent } from 'react';
+import { useId, type MouseEvent, type ReactNode } from 'react';
 import { tokens as t } from '../tokens';
 import { joinIds } from '../utils';
 import { visuallyHidden } from '../styles';
+import { errorCss, hintCss, labelCss, wrapCss } from './formField.styles';
 
 export interface FieldControlProps {
   id: string;
@@ -26,34 +26,16 @@ export interface FormFieldProps {
   children: (field: FieldControlProps) => ReactNode;
 }
 
-const wrapCss = css`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  overflow-wrap: anywhere;
-  gap: 6px;
-  min-width: 0;
-  font-family: ${t.font.sans};
-`;
-const labelCss = css`
-  color: ${t.color.ink};
-  font-size: ${t.font.size.sm};
-  font-weight: ${t.font.weight.semibold};
-  line-height: 1.3;
-  cursor: default;
-`;
-const hintCss = css`
-  margin: 0;
-  color: ${t.color.muted};
-  font-size: ${t.font.size.xs};
-  line-height: 1.4;
-`;
-const errorCss = css`
-  margin: 0;
-  color: ${t.color.coral};
-  font-size: ${t.font.size.xs};
-  font-weight: ${t.font.weight.medium};
-  line-height: 1.4;
-`;
+/** Общие props полей, которые оборачиваются в FormField. */
+export interface FieldBaseProps {
+  label?: ReactNode;
+  hint?: ReactNode;
+  error?: ReactNode;
+  required?: boolean;
+  hideLabel?: boolean;
+  id?: string;
+  className?: string;
+}
 
 /** Связывает label/hint/error с контролом через id, aria-describedby и aria-invalid. */
 export function FormField({ label, hint, error, required, hideLabel, id, className, children }: FormFieldProps) {
@@ -90,32 +72,9 @@ export function FormField({ label, hint, error, required, hideLabel, id, classNa
         'aria-invalid': error ? true : undefined,
         'aria-required': required ? true : undefined,
       })}
-      {hint && !error && (
-        <p id={hintId} css={hintCss}>
-          {hint}
-        </p>
-      )}
-      {hint && error && (
-        <p id={hintId} css={visuallyHidden}>
-          {hint}
-        </p>
-      )}
-      {error && (
-        <p id={errorId} aria-live="polite" css={errorCss}>
-          {error}
-        </p>
-      )}
+      {hint && !error && <p id={hintId} css={hintCss}>{hint}</p>}
+      {hint && error && <p id={hintId} css={visuallyHidden}>{hint}</p>}
+      {error && <p id={errorId} aria-live="polite" css={errorCss}>{error}</p>}
     </div>
   );
-}
-
-/** Общие props полей, которые оборачиваются в FormField. */
-export interface FieldBaseProps {
-  label?: ReactNode;
-  hint?: ReactNode;
-  error?: ReactNode;
-  required?: boolean;
-  hideLabel?: boolean;
-  id?: string;
-  className?: string;
 }

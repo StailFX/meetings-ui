@@ -3,7 +3,7 @@
 Установка в приложениях с React 18 и Emotion 11
 
 ```sh
-npm install ./vendor/replica-ui-0.1.2.tgz
+npm install ./vendor/replica-ui-0.1.3.tgz
 ```
 
 Для ввода используйте TextField, PasswordField, TextArea, TagInput и FileDropzone. Вместо стандартных контролов браузера используйте Select, Combobox, DatePicker, Checkbox, Switch и Disclosure. DatePicker принимает дату в формате YYYY-MM-DD. Для действий и обратной связи есть Button, ActionPill, ProgressBar, Dialog, ToastProvider, Skeleton и ErrorState.

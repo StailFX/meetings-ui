@@ -1,5 +1,5 @@
-export { tokens, motion, transition, reducedMotionCss, focusRing } from './tokens';
-export type { Tokens, Motion } from './tokens';
+export { tokens, motion, transition, reducedMotionCss, focusRing, mfePalette, createMfeThemePalette } from './tokens';
+export type { Tokens, Motion, MfePalette, MfeThemeOverrides, MfeThemePalette } from './tokens';
 export { ReplicaGlobalStyles } from './GlobalStyles';
 export type { ReplicaGlobalStylesProps } from './GlobalStyles';
 export { FormField } from './components/FormField';

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ApiError, ErrorBoundary, FieldError, InlineError, RequestState, getFieldError, useMutation, useRequest } from '../src/api';
+import { ApiError, ErrorBoundary, FieldError, InlineError, RequestState, getFieldError, stableKey, useMutation, useRequest } from '../src/api';
 
 function deferred<T>() {
   let resolve!: (v: T) => void;
@@ -62,6 +62,52 @@ describe('useRequest', () => {
     render(<C />);
     expect(fn).not.toHaveBeenCalled();
     expect(screen.getByRole('status')).toHaveTextContent('idle');
+  });
+
+  it('переподписывается при смене функции subscribe', async () => {
+    let triggerA: (() => void) | null = null;
+    let triggerB: (() => void) | null = null;
+    const unsubA = jest.fn();
+    const unsubB = jest.fn();
+    const subA = jest.fn((reload: () => void) => {
+      triggerA = reload;
+      return unsubA;
+    });
+    const subB = jest.fn((reload: () => void) => {
+      triggerB = reload;
+      return unsubB;
+    });
+    const fn = jest.fn(async () => 'ok');
+    function C({ subscribe }: { subscribe: (reload: () => void) => () => void }) {
+      const r = useRequest(['sub'], fn, { subscribe });
+      return <output>{r.status}</output>;
+    }
+    const { rerender } = render(<C subscribe={subA} />);
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('ready'));
+    expect(subA).toHaveBeenCalledTimes(1);
+    rerender(<C subscribe={subB} />);
+    expect(unsubA).toHaveBeenCalledTimes(1);
+    expect(subB).toHaveBeenCalledTimes(1);
+    expect(triggerA).not.toBeNull();
+    await act(async () => triggerB?.());
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('stableKey', () => {
+  it('не помечает общие нециклические ссылки как [circular], безопасно обрабатывает циклы и undefined', () => {
+    const shared = { x: 1, a: 2 };
+    expect(stableKey([shared, shared])).toBe('[{"a":2,"x":1},{"a":2,"x":1}]');
+
+    const cycArr: unknown[] = [1];
+    cycArr.push(cycArr);
+    expect(stableKey(cycArr)).toBe('[1,"[circular]"]');
+
+    const cycObj: Record<string, unknown> = { k: 1 };
+    cycObj.self = cycObj;
+    expect(stableKey(cycObj)).toBe('{"k":1,"self":"[circular]"}');
+
+    expect(stableKey(undefined)).toBe('undefined');
   });
 });
 
@@ -154,6 +200,79 @@ describe('useMutation', () => {
     const date = screen.getByRole('textbox', { name: 'Дата встречи' });
     await waitFor(() => expect(date).toHaveAccessibleDescription('Укажите дату'));
     expect(date).toBeInvalid();
+    expect(screen.getByText('Укажите дату')).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('reset() во время выполнения снимает lock и игнорирует устаревшее завершение', async () => {
+    const d1 = deferred<string>();
+    const d2 = deferred<string>();
+    const onSuccess = jest.fn();
+    const onError = jest.fn();
+    let call = 0;
+    let api!: ReturnType<typeof useMutation<string, string>>;
+    function C() {
+      api = useMutation(
+        () => (++call === 1 ? d1.promise : d2.promise),
+        { onSuccess, onError },
+      );
+      return <output>{api.pending ? 'pending' : 'idle'}</output>;
+    }
+    render(<C />);
+    let p1!: Promise<string | undefined>;
+    act(() => {
+      p1 = api.run('first');
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('pending');
+
+    act(() => {
+      api.reset();
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('idle');
+
+    let p2!: Promise<string | undefined>;
+    act(() => {
+      p2 = api.run('second');
+    });
+    expect(call).toBe(2);
+    expect(screen.getByRole('status')).toHaveTextContent('pending');
+
+    // Устаревшее завершение первого запуска не должно ни сбрасывать состояние, ни вызывать колбэки.
+    await act(async () => {
+      d1.resolve('stale');
+      await p1;
+    });
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent('pending');
+
+    await act(async () => {
+      d2.resolve('fresh');
+      await p2;
+    });
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+    expect(onSuccess).toHaveBeenCalledWith('fresh', 'second');
+    expect(onError).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent('idle');
+  });
+});
+
+describe('RequestState', () => {
+  it('в состоянии idle не рендерит aria-busy и скелетон загрузки', () => {
+    const { container, rerender } = render(<RequestState status="idle">Контент</RequestState>);
+    expect(container.querySelector('[aria-busy="true"]')).toBeNull();
+    expect(screen.queryByText('Загрузка…')).toBeNull();
+    expect(screen.queryByText('Контент')).toBeNull();
+
+    rerender(
+      <RequestState status="idle" idleFallback={<p>Ожидание выбора</p>}>
+        Контент
+      </RequestState>,
+    );
+    expect(screen.getByText('Ожидание выбора')).toBeInTheDocument();
+    expect(container.querySelector('[aria-busy="true"]')).toBeNull();
+
+    rerender(<RequestState status="loading">Контент</RequestState>);
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(screen.getByText('Загрузка…')).toBeInTheDocument();
   });
 });
 

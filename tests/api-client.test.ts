@@ -62,6 +62,35 @@ describe('createApiClient: успех', () => {
     expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/json');
     expect((init.headers as Record<string, string>)['X-Request-Id']).toBe('r-1');
   });
+
+  it('сохраняет пользовательский Content-Type и не сериализует FormData/string/URLSearchParams', async () => {
+    const { api, fetchMock } = client(async () => json(200, { ok: true }));
+
+    const fd = new FormData();
+    fd.append('file', 'data');
+    await api.post('/upload', fd);
+    const fdInit = fetchMock.mock.calls[0][1];
+    expect(fdInit.body).toBe(fd);
+    expect((fdInit.headers as Record<string, string>)['Content-Type']).toBeUndefined();
+
+    await api.post('/raw', 'plain-text', { headers: { 'content-type': 'text/plain' } });
+    const rawInit = fetchMock.mock.calls[1][1];
+    expect(rawInit.body).toBe('plain-text');
+    expect((rawInit.headers as Record<string, string>)['content-type']).toBe('text/plain');
+    expect((rawInit.headers as Record<string, string>)['Content-Type']).toBeUndefined();
+
+    const params = new URLSearchParams({ a: '1' });
+    await api.post('/form', params);
+    const paramsInit = fetchMock.mock.calls[2][1];
+    expect(paramsInit.body).toBe(params);
+    expect((paramsInit.headers as Record<string, string>)['Content-Type']).toBeUndefined();
+
+    await api.patch('/patch', { x: 1 }, { headers: { 'content-type': 'application/merge-patch+json' } });
+    const patchInit = fetchMock.mock.calls[3][1];
+    expect(patchInit.body).toBe('{"x":1}');
+    expect((patchInit.headers as Record<string, string>)['content-type']).toBe('application/merge-patch+json');
+    expect((patchInit.headers as Record<string, string>)['Content-Type']).toBeUndefined();
+  });
 });
 
 describe('createApiClient: каждый kind', () => {
@@ -84,16 +113,36 @@ describe('createApiClient: каждый kind', () => {
     expect(e.userMessage).toBe('Сервер не ответил вовремя. Повторите попытку.');
   });
 
-  it('write-таймаут больше read-таймаута', async () => {
+  it('write-таймаут применяется к мутациям, read-таймаут — к чтению', async () => {
+    const timeoutSpy = jest.spyOn(AbortSignal, 'timeout');
     const { api } = client(hanging, { timeoutMs: { read: 10, write: 60 } });
-    const t0 = Date.now();
-    await failure(api.get('/a'));
-    const tRead = Date.now() - t0;
-    const t1 = Date.now();
-    const e = await failure(api.post('/b', {}));
-    expect(e.kind).toBe('timeout');
-    expect(Date.now() - t1).toBeGreaterThanOrEqual(50);
-    expect(tRead).toBeLessThan(50);
+    const readErr = await failure(api.get('/a'));
+    const writeErr = await failure(api.post('/b', {}));
+    expect(readErr.kind).toBe('timeout');
+    expect(writeErr.kind).toBe('timeout');
+    expect(timeoutSpy).toHaveBeenNthCalledWith(1, 10);
+    expect(timeoutSpy).toHaveBeenNthCalledWith(2, 60);
+  });
+
+  it('fallback timeoutSignal и anySignal очищают таймеры и слушатели после завершения запроса', async () => {
+    const origTimeout = Object.getOwnPropertyDescriptor(AbortSignal, 'timeout');
+    const origAny = Object.getOwnPropertyDescriptor(AbortSignal, 'any');
+    const clearSpy = jest.spyOn(globalThis, 'clearTimeout');
+    Object.defineProperty(AbortSignal, 'timeout', { configurable: true, value: undefined });
+    Object.defineProperty(AbortSignal, 'any', { configurable: true, value: undefined });
+    try {
+      const controller = new AbortController();
+      const addSpy = jest.spyOn(controller.signal, 'addEventListener');
+      const removeSpy = jest.spyOn(controller.signal, 'removeEventListener');
+      const { api } = client(async () => json(200, { ok: true }));
+      await expect(api.get('/fast', { signal: controller.signal, timeoutMs: 60000 })).resolves.toEqual({ ok: true });
+      expect(clearSpy).toHaveBeenCalledTimes(1);
+      expect(addSpy).toHaveBeenCalledWith('abort', expect.any(Function), { once: true });
+      expect(removeSpy).toHaveBeenCalledWith('abort', addSpy.mock.calls[0][1]);
+    } finally {
+      if (origTimeout) Object.defineProperty(AbortSignal, 'timeout', origTimeout);
+      if (origAny) Object.defineProperty(AbortSignal, 'any', origAny);
+    }
   });
 
   it('abort вызывающим → aborted (не timeout)', async () => {
@@ -138,6 +187,49 @@ describe('createApiClient: каждый kind', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('параллельные 401 дедуплицируют renewAnonymousSession и преобразуют его ошибки через toApiError', async () => {
+    let renewed = false;
+    let startedResolve!: () => void;
+    const renewStarted = new Promise<void>((r) => {
+      startedResolve = r;
+    });
+    let resolveRenew!: () => void;
+    const renew = jest.fn(() => {
+      startedResolve();
+      return new Promise<void>((r) => {
+        resolveRenew = () => {
+          renewed = true;
+          r();
+        };
+      });
+    });
+    const { api, fetchMock } = client(async (url) => (renewed ? json(200, { url }) : json(401, {})), {
+      legacyAnonymousSession: true,
+      renewAnonymousSession: renew,
+    });
+    const p1 = api.get('/a');
+    const p2 = api.get('/b');
+    await renewStarted;
+    await new Promise((r) => setTimeout(r, 0));
+    expect(renew).toHaveBeenCalledTimes(1);
+    resolveRenew();
+    await expect(Promise.all([p1, p2])).resolves.toEqual([
+      { url: 'https://api.example.test/api/a' },
+      { url: 'https://api.example.test/api/b' },
+    ]);
+    expect(renew).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+
+    const failing = client(async () => json(401, {}), {
+      legacyAnonymousSession: true,
+      renewAnonymousSession: async () => {
+        throw new TypeError('network down');
+      },
+    });
+    const err = await failure(failing.api.get('/c'));
+    expect(err.kind).toBe('network');
+  });
+
   it('403 → forbidden, русский detail сервера используется', async () => {
     const { api } = client(async () => json(403, { detail: 'Только владелец может менять роли.', code: 'forbidden_role' }));
     const e = await failure(api.post('/members', {}));
@@ -146,12 +238,24 @@ describe('createApiClient: каждый kind', () => {
     expect(e.userMessage).toBe('Только владелец может менять роли.');
   });
 
-  it('404 с английским FastAPI-detail → безопасный текст по умолчанию не нужен, но detail без URL проходит', async () => {
-    const { api } = client(async () => json(404, { detail: 'См. https://host/api/x' }));
-    const e = await failure(api.get('/x'));
-    expect(e.kind).toBe('not_found');
-    expect(e.userMessage).toBe('Не найдено. Возможно, запись удалили.');
-    expectSafe(e);
+  it('404: небезопасный detail с URL отклоняется, а FastAPI "Not Found" и чистый русский detail проходят', async () => {
+    const unsafe = client(async () => json(404, { detail: 'См. https://host/api/x' }));
+    const eUnsafe = await failure(unsafe.api.get('/x'));
+    expect(eUnsafe.kind).toBe('not_found');
+    expect(eUnsafe.userMessage).toBe('Не найдено. Возможно, запись удалили.');
+    expectSafe(eUnsafe);
+
+    const fastapi = client(async () => json(404, { detail: 'Not Found' }));
+    const eFastapi = await failure(fastapi.api.get('/x'));
+    expect(eFastapi.kind).toBe('not_found');
+    expect(eFastapi.userMessage).toBe('Not Found');
+    expectSafe(eFastapi);
+
+    const ru = client(async () => json(404, { detail: 'Встреча не найдена.' }));
+    const eRu = await failure(ru.api.get('/x'));
+    expect(eRu.kind).toBe('not_found');
+    expect(eRu.userMessage).toBe('Встреча не найдена.');
+    expectSafe(eRu);
   });
 
   it('409 → conflict', async () => {

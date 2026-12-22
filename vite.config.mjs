@@ -14,6 +14,7 @@ export default defineConfig({
       entry: {
         index: resolve(import.meta.dirname, 'src/index.ts'),
         api: resolve(import.meta.dirname, 'src/api/index.ts'),
+        runtime: resolve(import.meta.dirname, 'src/runtime/index.ts'),
       },
       formats: ['es', 'cjs'],
       fileName: (format, entryName) => `${entryName}.${format === 'es' ? 'js' : 'cjs'}`,

@@ -19,8 +19,6 @@ export interface FormFieldProps {
     /** Render-prop: получает id/aria-атрибуты, которые надо повесить на контрол. */
     children: (field: FieldControlProps) => ReactNode;
 }
-/** Связывает label/hint/error с контролом через id, aria-describedby и aria-invalid. */
-export declare function FormField({ label, hint, error, required, hideLabel, id, className, children }: FormFieldProps): import("@emotion/react/jsx-runtime").JSX.Element;
 /** Общие props полей, которые оборачиваются в FormField. */
 export interface FieldBaseProps {
     label?: ReactNode;
@@ -31,3 +29,5 @@ export interface FieldBaseProps {
     id?: string;
     className?: string;
 }
+/** Связывает label/hint/error с контролом через id, aria-describedby и aria-invalid. */
+export declare function FormField({ label, hint, error, required, hideLabel, id, className, children }: FormFieldProps): import("@emotion/react/jsx-runtime").JSX.Element;

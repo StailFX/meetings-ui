@@ -110,9 +110,36 @@ describe('Button', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it.each(['primary', 'secondary', 'ghost', 'danger'] as const)('вариант %s рендерится', (variant) => {
-    render(<Button variant={variant} size="sm">X</Button>);
-    expect(screen.getByRole('button', { name: 'X' })).toBeInTheDocument();
+  it.each(['primary', 'secondary', 'ghost', 'danger'] as const)(
+    'вариант %s имеет доступную роль button, активен и обрабатывает клик и клавиатуру',
+    async (variant) => {
+      const onClick = jest.fn();
+      render(
+        <Button variant={variant} size="sm" onClick={onClick}>
+          Действие {variant}
+        </Button>,
+      );
+      const btn = screen.getByRole('button', { name: `Действие ${variant}` });
+      expect(btn).toHaveAttribute('type', 'button');
+      expect(btn).toBeEnabled();
+      expect(btn).not.toHaveAttribute('aria-disabled');
+      await userEvent.click(btn);
+      btn.focus();
+      await userEvent.keyboard('{Enter}');
+      expect(onClick).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('не пересоздаёт merged ref при повторных рендерах', () => {
+    const calls: Array<HTMLButtonElement | HTMLAnchorElement | null> = [];
+    const stableRef = (node: HTMLButtonElement | HTMLAnchorElement | null) => {
+      calls.push(node);
+    };
+    const { rerender } = render(<Button ref={stableRef}>A</Button>);
+    rerender(<Button ref={stableRef}>B</Button>);
+    rerender(<Button ref={stableRef}>C</Button>);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toBeInstanceOf(HTMLButtonElement);
   });
 });
 

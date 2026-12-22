@@ -28,6 +28,7 @@ describe('DatePicker', () => {
     render(<DatePicker label="Дата" today={TODAY} />);
     await userEvent.click(screen.getByRole('button', { name: /Дата/ }));
     const dialog = screen.getByRole('dialog', { name: 'Декабрь 2026' });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
     const heads = within(dialog).getAllByRole('columnheader').map((h) => h.textContent);
     expect(heads).toEqual(['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']);
     expect(within(dialog).getByRole('grid')).toBeInTheDocument();
@@ -151,10 +152,15 @@ describe('DatePicker', () => {
   });
 
   it('disabled', async () => {
-    render(<DatePicker label="Дата" today={TODAY} disabled error="Обязательно" />);
+    render(
+      <form aria-label="Форма даты">
+        <DatePicker label="Дата" today={TODAY} defaultValue="2026-12-01" name="date" disabled error="Обязательно" />
+      </form>,
+    );
     const trigger = screen.getByRole('button', { name: /Дата/ });
     expect(trigger).toBeDisabled();
     expect(trigger).toHaveAttribute('aria-invalid', 'true');
+    expect(new FormData(screen.getByRole<HTMLFormElement>('form', { name: 'Форма даты' })).has('date')).toBe(false);
     await userEvent.click(trigger);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -206,12 +212,12 @@ describe('DatePicker', () => {
 
 it('closes an open calendar when the form becomes locked', async () => {
   const change = jest.fn();
-  const view = render(<DatePicker label="Срок" onChange={change} />);
+  const view = render(<DatePicker label="Срок" today={TODAY} onChange={change} />);
   await userEvent.click(screen.getByRole('button', { name: /Срок/ }));
   expect(screen.getByRole('dialog')).toBeVisible();
-  view.rerender(<DatePicker label="Срок" disabled onChange={change} />);
+  view.rerender(<DatePicker label="Срок" today={TODAY} disabled onChange={change} />);
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(change).not.toHaveBeenCalled();
-  view.rerender(<DatePicker label="Срок" onChange={change} />);
+  view.rerender(<DatePicker label="Срок" today={TODAY} onChange={change} />);
   expect(screen.queryByRole('dialog')).toBeNull();
 });

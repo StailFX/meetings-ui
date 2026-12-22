@@ -20,6 +20,8 @@ export interface ApiClientOptions {
     headers?: Record<string, string>;
     /** Подменить fetch (тесты, SSR). */
     fetch?: typeof fetch;
+    /** Логировать коды ошибок через console.debug (по умолчанию true). */
+    debug?: boolean;
 }
 export interface RequestInitOptions<T> {
     signal?: AbortSignal;

@@ -1,7 +1,7 @@
 import { css } from '@emotion/react';
 import { forwardRef, useCallback, useRef, type ChangeEvent, type TextareaHTMLAttributes } from 'react';
 import { controlCss } from '../styles';
-import { mergeRefs, useIsoLayoutEffect } from '../utils';
+import { useIsoLayoutEffect, useMergedRefs } from '../utils';
 import { FormField, type FieldBaseProps } from './FormField';
 
 export interface TextAreaProps
@@ -25,6 +25,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
   ref,
 ) {
   const inner = useRef<HTMLTextAreaElement | null>(null);
+  const mergedRef = useMergedRefs(ref, inner);
 
   const resize = useCallback(() => {
     const el = inner.current;
@@ -53,7 +54,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
           {...rest}
           {...field}
           value={value}
-          ref={mergeRefs(ref, inner)}
+          ref={mergedRef}
           required={required}
           css={[controlCss, areaCss]}
           onChange={(e) => {

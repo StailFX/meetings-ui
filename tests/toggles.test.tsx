@@ -38,9 +38,15 @@ describe('Checkbox', () => {
     expect(cb).toBeChecked();
   });
 
-  it('disabled: не фокусируется и не переключается', async () => {
+  it('disabled: не фокусируется, не переключается и исключён из FormData', async () => {
     const onChange = jest.fn();
-    render(<Checkbox label="A" disabled onChange={onChange} />);
+    render(
+      <form aria-label="Отключённый чекбокс">
+        <Checkbox label="A" name="agree" value="yes" defaultChecked disabled onChange={onChange} />
+      </form>,
+    );
+    const form = screen.getByRole<HTMLFormElement>('form', { name: 'Отключённый чекбокс' });
+    expect(new FormData(form).has('agree')).toBe(false);
     const cb = screen.getByRole('checkbox');
     await userEvent.tab();
     expect(cb).not.toHaveFocus();
@@ -82,8 +88,13 @@ describe('Switch', () => {
     await userEvent.click(sw);
     expect(onChange).toHaveBeenCalledWith(false);
     expect(sw).toBeChecked();
-    rerender(<Switch label="S" checked={false} disabled onChange={onChange} />);
-    expect(sw).toBeDisabled();
+    rerender(
+      <form aria-label="Отключённый свитч">
+        <Switch label="S" name="notify" checked={false} disabled onChange={onChange} />
+      </form>,
+    );
+    expect(new FormData(screen.getByRole<HTMLFormElement>('form', { name: 'Отключённый свитч' })).has('notify')).toBe(false);
+    expect(screen.getByRole('switch')).toBeDisabled();
     await userEvent.click(screen.getByText('S'));
     expect(onChange).toHaveBeenCalledTimes(1);
   });

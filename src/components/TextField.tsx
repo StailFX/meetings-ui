@@ -4,6 +4,7 @@ import { tokens as t } from '../tokens';
 import { CloseIcon } from '../icons';
 import { IconButton } from './Button';
 import { controlCss } from '../styles';
+import { useMergedRefs } from '../utils';
 import { FormField, type FieldBaseProps } from './FormField';
 
 /** Разрешены только текстовые типы: date/checkbox/radio кит запрещает. */
@@ -69,23 +70,32 @@ export interface SearchFieldProps extends Omit<TextFieldProps, 'type' | 'default
 }
 
 /** Поиск с единым действием очистки и возвратом фокуса к строке. */
-export function SearchField({ value, onValueChange, clearLabel = 'Очистить поиск', ...props }: SearchFieldProps) {
+export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(function SearchField(
+  { value, onValueChange, clearLabel = 'Очистить поиск', ...props },
+  ref,
+) {
   const input = useRef<HTMLInputElement>(null);
+  const mergedRef = useMergedRefs(ref, input);
   return (
     <TextField
       {...props}
       type="search"
-      ref={input}
+      ref={mergedRef}
       value={value}
       onValueChange={onValueChange}
-      endAdornment={value && !props.disabled && !props.readOnly ? (
-        <IconButton aria-label={clearLabel} onClick={() => {
-          onValueChange('');
-          input.current?.focus();
-        }}>
-          <CloseIcon />
-        </IconButton>
-      ) : null}
+      endAdornment={
+        value && !props.disabled && !props.readOnly ? (
+          <IconButton
+            aria-label={clearLabel}
+            onClick={() => {
+              onValueChange('');
+              input.current?.focus();
+            }}
+          >
+            <CloseIcon />
+          </IconButton>
+        ) : null
+      }
     />
   );
-}
+});

@@ -93,3 +93,57 @@ export declare function transition(props: string | string[], speed?: 'press' | '
 /** Глобально отключает движение при `prefers-reduced-motion: reduce`. */
 export declare const reducedMotionCss: import("@emotion/utils").SerializedStyles;
 export declare const focusRing: import("@emotion/utils").SerializedStyles;
+/** Базовая палитра MFE, производная строго от `tokens.color`. */
+export declare const mfePalette: {
+    readonly pine: "#103f36";
+    readonly pineHover: "#185448";
+    readonly pineDeep: "#0a2b25";
+    readonly pineSoft: "#e7efe9";
+    readonly lime: "#d8f6a2";
+    readonly bg: "#f4f6f2";
+    readonly surface: "#ffffff";
+    readonly surfaceSoft: "#fafbf8";
+    readonly ink: "#172e29";
+    readonly heading: "#132c26";
+    readonly muted: "#526961";
+    readonly subtle: "#7c948b";
+    readonly coral: "#c94a3d";
+    readonly coralHover: "#b23e32";
+    readonly coralSoft: "#fbecea";
+    readonly amber: "#c8841d";
+    readonly amberSoft: "#fbf1df";
+    readonly success: "#2f7d4f";
+    readonly line: "rgba(16, 63, 54, 0.10)";
+    readonly lineStrong: "rgba(16, 63, 54, 0.18)";
+    readonly lineInput: "rgba(16, 63, 54, 0.28)";
+    readonly track: "#e4ebe5";
+    readonly disabledBg: "#eef1ec";
+    readonly disabledInk: "#8a9a94";
+    readonly focusRing: "rgba(16, 63, 54, 0.32)";
+    readonly overlay: "rgba(10, 43, 37, 0.42)";
+};
+export type MfePalette = typeof mfePalette;
+export interface MfeThemeOverrides<C extends Record<string, string> = Record<string, string>, R extends Record<string, string> = Record<string, string>, S extends Record<string, string> = Record<string, string>, F extends Record<string, string> = Record<string, string>> {
+    colors?: Partial<Record<keyof MfePalette, string>> & C;
+    radii?: Partial<Record<keyof Tokens['radius'], string>> & R;
+    shadows?: Partial<Record<keyof Tokens['shadow'], string>> & S;
+    fonts?: Partial<{
+        sans: string;
+        serif: string;
+        pageTitle: string;
+    }> & F;
+}
+/** Собирает тему MFE из токенов `@replica/ui` (без дублирования hex-палитр). */
+export declare function createMfeThemePalette<C extends Record<string, string> = Record<never, never>, R extends Record<string, string> = Record<never, never>, S extends Record<string, string> = Record<never, never>, F extends Record<string, string> = Record<never, never>>(overrides?: MfeThemeOverrides<C, R, S, F>): Record<"pine" | "pineHover" | "pineDeep" | "pineSoft" | "lime" | "bg" | "surface" | "surfaceSoft" | "ink" | "heading" | "muted" | "subtle" | "coral" | "coralHover" | "coralSoft" | "amber" | "amberSoft" | "success" | "line" | "lineStrong" | "lineInput" | "track" | "disabledBg" | "disabledInk" | "focusRing" | "overlay", string> & C & {
+    colors: Record<"pine" | "pineHover" | "pineDeep" | "pineSoft" | "lime" | "bg" | "surface" | "surfaceSoft" | "ink" | "heading" | "muted" | "subtle" | "coral" | "coralHover" | "coralSoft" | "amber" | "amberSoft" | "success" | "line" | "lineStrong" | "lineInput" | "track" | "disabledBg" | "disabledInk" | "focusRing" | "overlay", string> & C;
+    radii: Record<"xs" | "sm" | "md" | "lg" | "xl" | "pill", string> & R;
+    shadows: Record<"hover" | "sm" | "md" | "popover", string> & S;
+    fonts: {
+        sans: string;
+        serif: string;
+        pageTitle: string;
+    } & F;
+    fontFamily: string;
+    serifFamily: string;
+};
+export type MfeThemePalette = ReturnType<typeof createMfeThemePalette>;

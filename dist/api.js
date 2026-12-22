@@ -1,7 +1,8 @@
-import { useState, useRef, useEffect, useCallback, Component } from "react";
-import { jsx, jsxs, Fragment } from "@emotion/react/jsx-runtime";
+import { jsx, Fragment, jsxs } from "@emotion/react/jsx-runtime";
+import { useState, useRef, useCallback, useEffect, Component } from "react";
+import { E as ErrorState, B as Button, v as visuallyHidden, S as Skeleton, t as tokens } from "./Skeleton-CVIK0R6p.js";
 import { css } from "@emotion/react";
-import { E as ErrorState, B as Button, t as tokens, S as Skeleton } from "./Skeleton-BGDnPyIF.js";
+import { c as createRequestId } from "./brojsLoader-BnBWSsHd.js";
 const DEFAULT_ERROR_MESSAGES = {
   network: "Нет связи с сервером. Проверьте подключение и повторите.",
   timeout: "Сервер не ответил вовремя. Повторите попытку.",
@@ -23,6 +24,37 @@ const PROVIDER_MESSAGES = {
   provider_bad_output: "Модель вернула некорректный результат — повторите или разберите вручную.",
   provider_unavailable: "GigaChat сейчас недоступен. Повторите или выберите ручной разбор."
 };
+function formatSeconds(s) {
+  if (s < 60) return `${Math.ceil(s)} с`;
+  return `${Math.ceil(s / 60)} мин`;
+}
+function defaultMessage(kind, code, retryAfter) {
+  if (code && PROVIDER_MESSAGES[code]) {
+    if (code === "provider_quota" && retryAfter) {
+      return `Лимит GigaChat исчерпан. Повторите через ${formatSeconds(retryAfter)} или выберите ручной разбор.`;
+    }
+    return PROVIDER_MESSAGES[code];
+  }
+  if (kind === "rate_limited" && retryAfter) {
+    return `Слишком много запросов. Повторите через ${formatSeconds(retryAfter)}.`;
+  }
+  return DEFAULT_ERROR_MESSAGES[kind];
+}
+function isRetryableKind(kind, status, code) {
+  if (kind === "network" || kind === "timeout" || kind === "provider" || kind === "rate_limited") return true;
+  if (code?.startsWith("provider_")) return true;
+  return status === 425 || status === 429 || status === 502 || status === 503 || status === 504;
+}
+function kindForStatus(status, code) {
+  if (code?.startsWith("provider_")) return "provider";
+  if (status === 401) return "unauthorized";
+  if (status === 403) return "forbidden";
+  if (status === 404 || status === 410) return "not_found";
+  if (status === 409) return "conflict";
+  if (status === 400 || status === 422) return "validation";
+  if (status === 425 || status === 429) return "rate_limited";
+  return "server";
+}
 class ApiError extends Error {
   kind;
   /** 0 для network/timeout/aborted. */
@@ -50,37 +82,6 @@ class ApiError extends Error {
 }
 function isApiError(e) {
   return e instanceof ApiError;
-}
-function defaultMessage(kind, code, retryAfter) {
-  if (code && PROVIDER_MESSAGES[code]) {
-    if (code === "provider_quota" && retryAfter) {
-      return `Лимит GigaChat исчерпан. Повторите через ${formatSeconds(retryAfter)} или выберите ручной разбор.`;
-    }
-    return PROVIDER_MESSAGES[code];
-  }
-  if (kind === "rate_limited" && retryAfter) {
-    return `Слишком много запросов. Повторите через ${formatSeconds(retryAfter)}.`;
-  }
-  return DEFAULT_ERROR_MESSAGES[kind];
-}
-function formatSeconds(s) {
-  if (s < 60) return `${Math.ceil(s)} с`;
-  return `${Math.ceil(s / 60)} мин`;
-}
-function isRetryableKind(kind, status, code) {
-  if (kind === "network" || kind === "timeout" || kind === "provider" || kind === "rate_limited") return true;
-  if (code?.startsWith("provider_")) return true;
-  return status === 425 || status === 429 || status === 502 || status === 503 || status === 504;
-}
-function kindForStatus(status, code) {
-  if (code?.startsWith("provider_")) return "provider";
-  if (status === 401) return "unauthorized";
-  if (status === 403) return "forbidden";
-  if (status === 404 || status === 410) return "not_found";
-  if (status === 409) return "conflict";
-  if (status === 400 || status === 422) return "validation";
-  if (status === 425 || status === 429) return "rate_limited";
-  return "server";
 }
 const UNSAFE_DETAIL = /https?:|traceback|\bat\s+\S+\s*\(|File "|Exception|Error:|<\/?[a-z]/i;
 function safeDetail(detail) {
@@ -139,34 +140,18 @@ function toApiError(e) {
 function userMessageOf(e) {
   return toApiError(e).userMessage;
 }
-function timeoutSignal(ms) {
-  const S = AbortSignal;
-  if (typeof S.timeout === "function") return S.timeout(ms);
-  const c = new AbortController();
-  setTimeout(() => c.abort(makeDomError("The operation timed out.", "TimeoutError")), ms);
-  return c.signal;
+function hasHeader(headers, name) {
+  const target = name.toLowerCase();
+  return Object.keys(headers).some((k) => k.toLowerCase() === target);
 }
-function anySignal(signals) {
-  const S = AbortSignal;
-  if (typeof S.any === "function") return S.any(signals);
-  const c = new AbortController();
-  for (const s of signals) {
-    if (s.aborted) {
-      c.abort(s.reason);
-      return c.signal;
-    }
-    s.addEventListener("abort", () => c.abort(s.reason), { once: true });
-  }
-  return c.signal;
-}
-function makeDomError(message, name) {
-  try {
-    return new DOMException(message, name);
-  } catch {
-    const e = new Error(message);
-    e.name = name;
-    return e;
-  }
+function isRawBody(body) {
+  if (typeof body === "string") return true;
+  if (typeof FormData !== "undefined" && body instanceof FormData) return true;
+  if (typeof Blob !== "undefined" && body instanceof Blob) return true;
+  if (typeof URLSearchParams !== "undefined" && body instanceof URLSearchParams) return true;
+  if (typeof ArrayBuffer !== "undefined" && body instanceof ArrayBuffer) return true;
+  if (typeof ArrayBuffer !== "undefined" && ArrayBuffer.isView(body)) return true;
+  return false;
 }
 function resolveCredentials(baseUrl) {
   if (typeof window === "undefined" || !window.location) return "include";
@@ -198,50 +183,115 @@ function logDebug(method, path, status, code) {
     console.debug(`[replica/api] ${method} ${p} → ${status}${code ? ` (${code})` : ""}`);
   }
 }
+function preparePayload(headers, body) {
+  if (body === void 0) return void 0;
+  if (isRawBody(body)) return body;
+  if (!hasHeader(headers, "content-type")) headers["Content-Type"] = "application/json";
+  return JSON.stringify(body);
+}
+function makeDomError(message, name) {
+  try {
+    return new DOMException(message, name);
+  } catch {
+    const e = new Error(message);
+    e.name = name;
+    return e;
+  }
+}
+function timeoutSignal(ms) {
+  const S = AbortSignal;
+  if (typeof S.timeout === "function") {
+    return { signal: S.timeout(ms), cleanup: () => void 0 };
+  }
+  const c = new AbortController();
+  const id = setTimeout(() => c.abort(makeDomError("The operation timed out.", "TimeoutError")), ms);
+  return {
+    signal: c.signal,
+    cleanup: () => clearTimeout(id)
+  };
+}
+function anySignal(signals) {
+  const S = AbortSignal;
+  if (typeof S.any === "function") {
+    return { signal: S.any(signals), cleanup: () => void 0 };
+  }
+  const c = new AbortController();
+  const listeners = [];
+  const cleanup = () => {
+    for (const { s, fn } of listeners) s.removeEventListener("abort", fn);
+    listeners.length = 0;
+  };
+  for (const s of signals) {
+    if (s.aborted) {
+      cleanup();
+      c.abort(s.reason);
+      return { signal: c.signal, cleanup };
+    }
+    const fn = () => {
+      cleanup();
+      c.abort(s.reason);
+    };
+    listeners.push({ s, fn });
+    s.addEventListener("abort", fn, { once: true });
+  }
+  return { signal: c.signal, cleanup };
+}
 function createApiClient(options) {
   const timeouts = options.timeoutMs ?? { read: 15e3, write: 3e4 };
   const credentials = options.credentials ?? resolveCredentials(options.baseUrl);
+  const debugEnabled = options.debug !== false;
+  let renewInFlight = null;
+  async function renewOnce() {
+    if (!renewInFlight) {
+      renewInFlight = Promise.resolve().then(() => options.renewAnonymousSession()).finally(() => {
+        renewInFlight = null;
+      });
+    }
+    try {
+      await renewInFlight;
+    } catch (e) {
+      throw toApiError(e);
+    }
+  }
   async function request(method, path, body, init = {}, retried = false) {
     const doFetch = options.fetch ?? globalThis.fetch;
     const isRead = method === "GET" || method === "HEAD";
     const ms = init.timeoutMs ?? (isRead ? timeouts.read : timeouts.write);
     const timer = timeoutSignal(ms);
-    const signal = init.signal ? anySignal([init.signal, timer]) : timer;
+    const combined = init.signal ? anySignal([init.signal, timer.signal]) : null;
+    const signal = combined ? combined.signal : timer.signal;
     const headers = { Accept: "application/json", ...options.headers, ...init.headers };
     const token = options.getSessionToken?.();
     if (token) headers["X-Replica-Session"] = token;
     if (init.requestId) headers["X-Request-Id"] = init.requestId;
-    let payload;
-    if (body !== void 0) {
-      if (typeof FormData !== "undefined" && body instanceof FormData) payload = body;
-      else if (typeof Blob !== "undefined" && body instanceof Blob) payload = body;
-      else {
-        headers["Content-Type"] = "application/json";
-        payload = JSON.stringify(body);
-      }
-    }
+    const payload = preparePayload(headers, body);
     let res;
-    try {
-      res = await doFetch(joinUrl(options.baseUrl, path), { method, headers, body: payload, signal, credentials });
-    } catch (e) {
-      if (init.signal?.aborted) throw new ApiError({ kind: "aborted", cause: e });
-      if (timer.aborted) throw new ApiError({ kind: "timeout", cause: e, debug: `${method} timeout ${ms}ms` });
-      throw toApiError(e);
-    }
     let parsed;
     try {
-      parsed = await readBody(res);
-    } catch (e) {
-      if (init.signal?.aborted) throw new ApiError({ kind: "aborted", cause: e });
-      if (timer.aborted) throw new ApiError({ kind: "timeout", cause: e });
-      throw new ApiError({ kind: res.ok ? "bad_response" : "server", status: res.status, cause: e });
+      try {
+        res = await doFetch(joinUrl(options.baseUrl, path), { method, headers, body: payload, signal, credentials });
+      } catch (e) {
+        if (init.signal?.aborted) throw new ApiError({ kind: "aborted", cause: e });
+        if (timer.signal.aborted) throw new ApiError({ kind: "timeout", cause: e, debug: `${method} timeout ${ms}ms` });
+        throw toApiError(e);
+      }
+      try {
+        parsed = await readBody(res);
+      } catch (e) {
+        if (init.signal?.aborted) throw new ApiError({ kind: "aborted", cause: e });
+        if (timer.signal.aborted) throw new ApiError({ kind: "timeout", cause: e });
+        throw new ApiError({ kind: res.ok ? "bad_response" : "server", status: res.status, cause: e });
+      }
+    } finally {
+      combined?.cleanup();
+      timer.cleanup();
     }
     if (!res.ok) {
       const err = errorFromResponse(res.status, parsed.json, res.headers.get("retry-after"));
-      logDebug(method, path, res.status, err.code);
+      if (debugEnabled) logDebug(method, path, res.status, err.code);
       if (err.kind === "unauthorized") {
         if (options.legacyAnonymousSession && options.renewAnonymousSession && !retried) {
-          await options.renewAnonymousSession();
+          await renewOnce();
           return request(method, path, body, init, true);
         }
         options.onUnauthorized?.(err);
@@ -249,7 +299,7 @@ function createApiClient(options) {
       throw err;
     }
     if (parsed.jsonError) {
-      logDebug(method, path, res.status, "bad_json");
+      if (debugEnabled) logDebug(method, path, res.status, "bad_json");
       throw new ApiError({ kind: "bad_response", status: res.status, debug: "invalid JSON" });
     }
     const value = parsed.empty ? void 0 : parsed.json;
@@ -257,7 +307,7 @@ function createApiClient(options) {
     try {
       return init.parse(value);
     } catch (e) {
-      logDebug(method, path, res.status, "bad_shape");
+      if (debugEnabled) logDebug(method, path, res.status, "bad_shape");
       throw new ApiError({ kind: "bad_response", status: res.status, cause: e, debug: "response validation failed" });
     }
   }
@@ -270,19 +320,37 @@ function createApiClient(options) {
     delete: (p, i) => request("DELETE", p, void 0, i)
   };
 }
-function stableKey(value) {
-  const seen = /* @__PURE__ */ new WeakSet();
-  return JSON.stringify(value, (_k, v) => {
-    if (v && typeof v === "object" && !Array.isArray(v)) {
-      if (seen.has(v)) return "[circular]";
-      seen.add(v);
-      return Object.keys(v).sort().reduce((acc, k) => {
-        acc[k] = v[k];
-        return acc;
-      }, {});
+function normalizeForKey(value, ancestors) {
+  if (value === null || typeof value !== "object") return value;
+  if (ancestors.has(value)) return "[circular]";
+  const maybeToJson = value;
+  if (typeof maybeToJson.toJSON === "function") {
+    ancestors.add(value);
+    try {
+      return normalizeForKey(maybeToJson.toJSON(), ancestors);
+    } finally {
+      ancestors.delete(value);
     }
-    return v;
-  });
+  }
+  ancestors.add(value);
+  try {
+    if (Array.isArray(value)) {
+      return value.map((item) => normalizeForKey(item, ancestors));
+    }
+    const record = value;
+    const out = {};
+    for (const key of Object.keys(record).sort()) {
+      out[key] = normalizeForKey(record[key], ancestors);
+    }
+    return out;
+  } finally {
+    ancestors.delete(value);
+  }
+}
+function stableKey(value) {
+  const normalized = normalizeForKey(value, /* @__PURE__ */ new Set());
+  const json = JSON.stringify(normalized);
+  return json === void 0 ? "undefined" : json;
 }
 function useRequest(key, fn, options = {}) {
   const { enabled = true, refetchOn, subscribe } = options;
@@ -296,32 +364,29 @@ function useRequest(key, fn, options = {}) {
   const controller = useRef(null);
   const mounted = useRef(true);
   const k = stableKey(key);
-  const run = useCallback(
-    (mode) => {
-      controller.current?.abort();
-      const c = new AbortController();
-      controller.current = c;
-      const gen = ++generation.current;
-      setState(
-        (s) => mode === "background" && s.status === "ready" ? { ...s, refreshing: true } : { data: mode === "background" ? s.data : void 0, status: "loading", refreshing: false }
-      );
-      fnRef.current(c.signal).then(
-        (data) => {
-          if (!mounted.current || gen !== generation.current) return;
-          setState({ data, status: "ready", refreshing: false });
-        },
-        (e) => {
-          if (!mounted.current || gen !== generation.current) return;
-          const err = toApiError(e);
-          if (err.kind === "aborted" && c.signal.aborted) return;
-          setState(
-            (s) => s.status === "ready" && mode === "background" ? { ...s, refreshing: false, error: err } : { data: void 0, error: err, status: "error", refreshing: false }
-          );
-        }
-      );
-    },
-    []
-  );
+  const run = useCallback((mode) => {
+    controller.current?.abort();
+    const c = new AbortController();
+    controller.current = c;
+    const gen = ++generation.current;
+    setState(
+      (s) => mode === "background" && s.status === "ready" ? { ...s, refreshing: true } : { data: mode === "background" ? s.data : void 0, status: "loading", refreshing: false }
+    );
+    fnRef.current(c.signal).then(
+      (data) => {
+        if (!mounted.current || gen !== generation.current) return;
+        setState({ data, status: "ready", refreshing: false });
+      },
+      (e) => {
+        if (!mounted.current || gen !== generation.current) return;
+        const err = toApiError(e);
+        if (err.kind === "aborted" && c.signal.aborted) return;
+        setState(
+          (s) => s.status === "ready" && mode === "background" ? { ...s, refreshing: false, error: err } : { data: void 0, error: err, status: "error", refreshing: false }
+        );
+      }
+    );
+  }, []);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -362,17 +427,16 @@ function useRequest(key, fn, options = {}) {
   useEffect(() => {
     if (!enabled || !subscribe) return;
     return subscribe(reload);
-  }, [enabled, subscribe ? 1 : 0, reload]);
+  }, [enabled, subscribe, reload]);
   return { ...state, retry, reload };
 }
 function newRequestId() {
-  const c = globalThis.crypto;
-  if (c?.randomUUID) return c.randomUUID();
-  return `r-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return createRequestId();
 }
 function useMutation(fn, options = {}) {
   const [state, setState] = useState({ pending: false });
   const lock = useRef(false);
+  const generation = useRef(0);
   const fnRef = useRef(fn);
   fnRef.current = fn;
   const optsRef = useRef(options);
@@ -390,6 +454,7 @@ function useMutation(fn, options = {}) {
   const run = useCallback(async (input) => {
     if (lock.current) return void 0;
     lock.current = true;
+    const gen = ++generation.current;
     const key = stableKey(input);
     if (!pendingId.current || pendingId.current.key !== key) pendingId.current = { id: newRequestId(), key };
     const requestId = pendingId.current.id;
@@ -400,11 +465,13 @@ function useMutation(fn, options = {}) {
     try {
       rollback = optsRef.current.optimistic?.(input);
       const out = await fnRef.current(input, { requestId, signal: c.signal });
+      if (gen !== generation.current) return void 0;
       pendingId.current = null;
       if (mounted.current) setState({ pending: false });
       optsRef.current.onSuccess?.(out, input);
       return out;
     } catch (e) {
+      if (gen !== generation.current) return void 0;
       const err = toApiError(e);
       if (typeof rollback === "function") rollback();
       if (!err.retryable) pendingId.current = null;
@@ -417,12 +484,19 @@ function useMutation(fn, options = {}) {
       if (mounted.current) setState({ pending: false, error: err });
       return void 0;
     } finally {
-      lock.current = false;
+      if (gen === generation.current) {
+        lock.current = false;
+        if (controller.current === c) controller.current = null;
+      }
     }
   }, []);
   const reset = useCallback(() => {
+    generation.current++;
+    controller.current?.abort();
+    controller.current = null;
+    lock.current = false;
     pendingId.current = null;
-    setState({ pending: false });
+    if (mounted.current) setState({ pending: false });
   }, []);
   return {
     run,
@@ -431,6 +505,9 @@ function useMutation(fn, options = {}) {
     fieldErrors: state.error?.kind === "validation" ? state.error.fields : void 0,
     reset
   };
+}
+function ErrorBoundaryKey({ children }) {
+  return /* @__PURE__ */ jsx(Fragment, { children });
 }
 class ErrorBoundary extends Component {
   state = { error: null, key: 0 };
@@ -467,14 +544,12 @@ class ErrorBoundary extends Component {
     );
   }
 }
-function ErrorBoundaryKey({ children }) {
-  return /* @__PURE__ */ jsx(Fragment, { children });
-}
 function RequestState({
   status,
   error,
   onRetry,
   skeleton,
+  idleFallback,
   minHeight,
   isEmpty,
   empty,
@@ -483,9 +558,11 @@ function RequestState({
   className
 }) {
   let content;
-  if (status === "loading" || status === "idle") {
+  if (status === "idle") {
+    content = idleFallback ?? null;
+  } else if (status === "loading") {
     content = /* @__PURE__ */ jsxs("div", { "aria-busy": "true", "aria-live": "polite", children: [
-      /* @__PURE__ */ jsx("span", { css: { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }, children: "Загрузка…" }),
+      /* @__PURE__ */ jsx("span", { css: visuallyHidden, children: "Загрузка…" }),
       skeleton ?? /* @__PURE__ */ jsx(Skeleton, { height: 16, lines: 3, gap: 10 })
     ] });
   } else if (status === "error") {
@@ -537,6 +614,7 @@ function FieldError({ name, error, id, className }) {
     "p",
     {
       id,
+      "aria-live": "polite",
       className,
       "data-field": name,
       css: { margin: 0, color: tokens.color.coral, fontSize: tokens.font.size.xs, fontWeight: tokens.font.weight.medium, fontFamily: tokens.font.sans },

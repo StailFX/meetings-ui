@@ -1,32 +1,9 @@
-import { r as reducedMotionCss, t as tokens, a as transition, m as motion, j as joinIds, I as IconButton, u as useIsoLayoutEffect, b as mergeRefs, c as useControllableState, d as useFieldsetDisabled, e as usePopoverPlacement, f as useTypeahead, g as useOutsideClick, i as isPrintableKey, B as Button } from "./Skeleton-BGDnPyIF.js";
-import { h, k, E, S, l, n } from "./Skeleton-BGDnPyIF.js";
+import { t as tokens, a as transition, m as motion, u as useIsoLayoutEffect, r as reducedMotionCss, v as visuallyHidden, j as joinIds, b as useMergedRefs, I as IconButton, c as useFieldsetDisabled, d as useOutsideClick, e as chevronCss, i as isDisabledByFieldset, B as Button } from "./Skeleton-CVIK0R6p.js";
+import { f, g, E, S, h, k, l, n } from "./Skeleton-CVIK0R6p.js";
 import { jsx, jsxs, Fragment } from "@emotion/react/jsx-runtime";
-import { Global, css, keyframes } from "@emotion/react";
-import { useId, forwardRef, useRef, useState, useCallback, useEffect, useMemo, useContext, createContext } from "react";
+import { css, Global, keyframes } from "@emotion/react";
+import { useState, useRef, useCallback, useEffect, useId, forwardRef, useMemo, createContext, useContext } from "react";
 import { createPortal } from "react-dom";
-function ReplicaGlobalStyles({ stableScrollbar = true }) {
-  return /* @__PURE__ */ jsx(
-    Global,
-    {
-      styles: [
-        reducedMotionCss,
-        css`
-          @media (forced-colors: none) {
-            ::selection { color: ${tokens.color.pineDeep}; background: ${tokens.color.lime}; }
-            :root { scrollbar-color: #78968a ${tokens.color.surfaceSoft}; }
-            :is(input, textarea) { caret-color: ${tokens.color.pine}; }
-            :is(button, a, [role='combobox']) { -webkit-tap-highlight-color: transparent; }
-          }
-        `,
-        stableScrollbar ? css`
-              html {
-                scrollbar-gutter: stable;
-              }
-            ` : null
-      ]
-    }
-  );
-}
 const controlCss = css`
   appearance: none;
   min-width: 0;
@@ -61,7 +38,7 @@ const controlCss = css`
   &::placeholder {
     color: ${tokens.color.subtle};
   }
-  &:hover:not(:disabled):not([aria-disabled='true']) {
+  &:hover:not(:disabled):not([aria-disabled='true']):not([data-disabled='true']) {
     border-color: ${tokens.color.pine};
   }
   &:focus-visible,
@@ -70,14 +47,17 @@ const controlCss = css`
     border-color: ${tokens.color.pine};
     box-shadow: 0 0 0 3px ${tokens.color.focusRing};
   }
-  &[aria-invalid='true'] {
+  &[aria-invalid='true'],
+  &[data-invalid='true'] {
     border-color: ${tokens.color.coral};
   }
-  &[aria-invalid='true']:focus-visible {
+  &[aria-invalid='true']:focus-visible,
+  &[data-invalid='true'][data-focus-within='true'] {
     box-shadow: 0 0 0 3px rgba(201, 74, 61, 0.28);
   }
   &:disabled,
-  &[aria-disabled='true'] {
+  &[aria-disabled='true'],
+  &[data-disabled='true'] {
     background: ${tokens.color.disabledBg};
     color: ${tokens.color.disabledInk};
     border-color: ${tokens.color.line};
@@ -160,27 +140,151 @@ const optionCss = css`
     cursor: not-allowed;
   }
 `;
-const chevronCss = css`
-  flex: none;
-  width: 16px;
-  height: 16px;
-  color: ${tokens.color.pine};
-  transition: ${transition("transform", "fast")};
-  [aria-expanded='true'] > & {
-    transform: rotate(180deg);
-  }
-`;
-const visuallyHidden = css`
-  position: absolute !important;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-`;
+function useControllableState(value, defaultValue, onChange) {
+  const [inner, setInner] = useState(defaultValue);
+  const controlled = value !== void 0;
+  const current = controlled ? value : inner;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const set = useCallback(
+    (next) => {
+      if (!controlled) setInner(next);
+      onChangeRef.current?.(next);
+    },
+    [controlled]
+  );
+  return [current, set];
+}
+function usePopoverPlacement(anchor, open, estimatedHeight = 320) {
+  const [placement, setPlacement] = useState("bottom");
+  useIsoLayoutEffect(() => {
+    if (!open || !anchor.current || typeof window === "undefined") return;
+    const trigger = anchor.current;
+    const container = trigger.parentElement;
+    const viewport = window.visualViewport;
+    const popup = container?.querySelector(":scope > [data-placement]");
+    if (popup?.showPopover) {
+      popup.setAttribute("popover", "manual");
+      try {
+        popup.showPopover();
+      } catch (error) {
+        popup.removeAttribute("popover");
+        if (!(error instanceof DOMException && error.name === "InvalidStateError")) throw error;
+      }
+    }
+    const update = () => {
+      const rect = trigger.getBoundingClientRect();
+      const top = viewport?.offsetTop ?? 0;
+      const inset = parseFloat(getComputedStyle(trigger).getPropertyValue("--replica-sticky-height")) || 0;
+      const below = top + (viewport?.height ?? window.innerHeight) - rect.bottom;
+      const above = rect.top - Math.max(top, inset);
+      const flip = below < estimatedHeight && above > below;
+      setPlacement(flip ? "top" : "bottom");
+      const space = Math.max(80, Math.floor(flip ? above : below) - 12);
+      container?.style.setProperty("--replica-list-space", `${space}px`);
+      if (!popup?.hasAttribute("popover")) return;
+      const calendar = popup.getAttribute("role") === "dialog";
+      if (calendar && window.matchMedia("(max-width: 900px), (max-height: 740px)").matches) {
+        popup.style.removeProperty("inset");
+        return;
+      }
+      const left = viewport?.offsetLeft ?? 0;
+      const width = Math.min(calendar ? 296 : rect.width, (viewport?.width ?? window.innerWidth) - 16);
+      const x = Math.max(left + 8, Math.min(rect.left, left + (viewport?.width ?? window.innerWidth) - width - 8));
+      if (!calendar) popup.style.width = `${width}px`;
+      const minY = Math.max(top, inset) + 6;
+      const viewportHeight = viewport?.height ?? window.innerHeight;
+      const maxY = Math.max(minY, top + viewportHeight - popup.offsetHeight - 6);
+      const y = flip ? rect.top - popup.offsetHeight - 6 : rect.bottom + 6;
+      const clampedY = Math.min(Math.max(minY, y), maxY);
+      popup.style.inset = `${clampedY}px auto auto ${x}px`;
+    };
+    update();
+    window.addEventListener("resize", update);
+    const onScroll = (event) => {
+      if (!(event.target instanceof Node) || !popup?.contains(event.target)) update();
+    };
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    observer?.observe(trigger);
+    if (popup) observer?.observe(popup);
+    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
+    viewport?.addEventListener("resize", update);
+    viewport?.addEventListener("scroll", update);
+    return () => {
+      window.removeEventListener("resize", update);
+      observer?.disconnect();
+      window.removeEventListener("scroll", onScroll, true);
+      if (popup?.isConnected && popup.hasAttribute("popover")) {
+        try {
+          popup.hidePopover();
+        } catch (error) {
+          if (!(error instanceof DOMException && error.name === "InvalidStateError")) throw error;
+        }
+        popup.removeAttribute("popover");
+      }
+      popup?.style.removeProperty("width");
+      popup?.style.removeProperty("inset");
+      viewport?.removeEventListener("resize", update);
+      viewport?.removeEventListener("scroll", update);
+      container?.style.removeProperty("--replica-list-space");
+    };
+  }, [open, anchor, estimatedHeight]);
+  return placement;
+}
+function useTypeahead(items, getText, isDisabled) {
+  const buffer = useRef("");
+  const timer = useRef(void 0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const reset = () => {
+    clearTimeout(timer.current);
+    buffer.current = "";
+  };
+  const match = (char, fromIndex) => {
+    clearTimeout(timer.current);
+    buffer.current += char.toLowerCase();
+    timer.current = setTimeout(() => {
+      buffer.current = "";
+    }, 500);
+    const q = buffer.current;
+    const n2 = items.length;
+    const allSame = q.split("").every((c) => c === q[0]);
+    const search = allSame ? q[0] : q;
+    const start = allSame || q.length === 1 ? fromIndex + 1 : fromIndex;
+    for (let i = 0; i < n2; i++) {
+      const idx = (start + i + n2) % n2;
+      const item = items[idx];
+      if (!isDisabled(item) && getText(item).toLowerCase().startsWith(search)) return idx;
+    }
+    return -1;
+  };
+  return Object.assign(match, { reset });
+}
+function isPrintableKey(e) {
+  return e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+}
+function ReplicaGlobalStyles({ stableScrollbar = true }) {
+  return /* @__PURE__ */ jsx(
+    Global,
+    {
+      styles: [
+        reducedMotionCss,
+        css`
+          @media (forced-colors: none) {
+            ::selection { color: ${tokens.color.pineDeep}; background: ${tokens.color.lime}; }
+            :root { scrollbar-color: #78968a ${tokens.color.surfaceSoft}; }
+            :is(input, textarea) { caret-color: ${tokens.color.pine}; }
+            :is(button, a, [role='combobox']) { -webkit-tap-highlight-color: transparent; }
+          }
+        `,
+        stableScrollbar ? css`
+              html {
+                scrollbar-gutter: stable;
+              }
+            ` : null
+      ]
+    }
+  );
+}
 const wrapCss$1 = css`
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -397,23 +501,31 @@ const TextField = forwardRef(function TextField2({ label, hint, error, required,
     endAdornment && /* @__PURE__ */ jsx("span", { css: [adornCss, { right: 6 }], children: endAdornment })
   ] }) });
 });
-function SearchField({ value, onValueChange, clearLabel = "Очистить поиск", ...props }) {
+const SearchField = forwardRef(function SearchField2({ value, onValueChange, clearLabel = "Очистить поиск", ...props }, ref) {
   const input = useRef(null);
+  const mergedRef = useMergedRefs(ref, input);
   return /* @__PURE__ */ jsx(
     TextField,
     {
       ...props,
       type: "search",
-      ref: input,
+      ref: mergedRef,
       value,
       onValueChange,
-      endAdornment: value && !props.disabled && !props.readOnly ? /* @__PURE__ */ jsx(IconButton, { "aria-label": clearLabel, onClick: () => {
-        onValueChange("");
-        input.current?.focus();
-      }, children: /* @__PURE__ */ jsx(CloseIcon, {}) }) : null
+      endAdornment: value && !props.disabled && !props.readOnly ? /* @__PURE__ */ jsx(
+        IconButton,
+        {
+          "aria-label": clearLabel,
+          onClick: () => {
+            onValueChange("");
+            input.current?.focus();
+          },
+          children: /* @__PURE__ */ jsx(CloseIcon, {})
+        }
+      ) : null
     }
   );
-}
+});
 const PasswordField = forwardRef(function PasswordField2({ toggleLabels = { show: "Показать пароль", hide: "Скрыть пароль" }, autoComplete = "current-password", disabled, ...rest }, ref) {
   const [visible, setVisible] = useState(false);
   return /* @__PURE__ */ jsx(
@@ -447,6 +559,7 @@ const areaCss = css`
 `;
 const TextArea = forwardRef(function TextArea2({ label, hint, error, required, hideLabel, id, className, autosize = true, minRows = 3, maxRows = 14, onValueChange, onChange, value, ...rest }, ref) {
   const inner = useRef(null);
+  const mergedRef = useMergedRefs(ref, inner);
   const resize = useCallback(() => {
     const el = inner.current;
     if (!el || !autosize || typeof window === "undefined") return;
@@ -471,7 +584,7 @@ const TextArea = forwardRef(function TextArea2({ label, hint, error, required, h
       ...rest,
       ...field,
       value,
-      ref: mergeRefs(ref, inner),
+      ref: mergedRef,
       required,
       css: [controlCss, areaCss],
       onChange: (e) => {
@@ -493,15 +606,118 @@ const triggerCss$1 = css`
     cursor: not-allowed;
   }
 `;
+const triggerSmCss = css`
+  min-height: ${tokens.control.heightSm};
+  padding: 5px 10px;
+`;
 const placeholderCss = css`
   color: ${tokens.color.subtle};
 `;
-const descCss$2 = css`
+const valueTextCss = css`
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+`;
+const descCss$3 = css`
   display: block;
   color: ${tokens.color.muted};
   font-size: ${tokens.font.size.xs};
   font-weight: 400;
 `;
+function findEnabledOptionIndex(options, from, dir) {
+  for (let i = from; i >= 0 && i < options.length; i += dir) {
+    if (!options[i].disabled) return i;
+  }
+  return -1;
+}
+function handleSelectKeyDown(e, ctx) {
+  const { isDisabled, open, active, selectedIndex, options, openList, move, commit, close, typeahead } = ctx;
+  if (isDisabled) return;
+  const k2 = e.key;
+  const first = () => findEnabledOptionIndex(options, 0, 1);
+  const last = () => findEnabledOptionIndex(options, options.length - 1, -1);
+  if (!open) {
+    if (["ArrowDown", "ArrowUp", "Enter", " "].includes(k2)) {
+      e.preventDefault();
+      if (k2 === "ArrowUp" && selectedIndex < 0) openList(last());
+      else openList();
+    } else if (k2 === "Home") {
+      e.preventDefault();
+      openList(first());
+    } else if (k2 === "End") {
+      e.preventDefault();
+      openList(last());
+    } else if (isPrintableKey(e)) {
+      e.preventDefault();
+      const i = typeahead(e.key, selectedIndex);
+      openList(i >= 0 ? i : void 0);
+    }
+    return;
+  }
+  switch (k2) {
+    case "ArrowDown": {
+      e.preventDefault();
+      if (e.altKey) return;
+      const n2 = findEnabledOptionIndex(options, active + 1, 1);
+      if (n2 >= 0) move(n2);
+      break;
+    }
+    case "ArrowUp": {
+      e.preventDefault();
+      if (e.altKey) {
+        commit(active);
+        close();
+        return;
+      }
+      const n2 = findEnabledOptionIndex(options, active - 1, -1);
+      if (n2 >= 0) move(n2);
+      break;
+    }
+    case "Home":
+      e.preventDefault();
+      move(first());
+      break;
+    case "End":
+      e.preventDefault();
+      move(last());
+      break;
+    case "PageDown": {
+      e.preventDefault();
+      const target = Math.min(Math.max(active, 0) + 10, options.length - 1);
+      const forward = findEnabledOptionIndex(options, target, 1);
+      const n2 = forward >= 0 ? forward : findEnabledOptionIndex(options, target - 1, -1);
+      if (n2 >= 0) move(n2);
+      break;
+    }
+    case "PageUp": {
+      e.preventDefault();
+      const target = Math.max(active - 10, 0);
+      const backward = findEnabledOptionIndex(options, target, -1);
+      const n2 = backward >= 0 ? backward : findEnabledOptionIndex(options, target + 1, 1);
+      if (n2 >= 0) move(n2);
+      break;
+    }
+    case "Enter":
+    case " ":
+      e.preventDefault();
+      commit(active);
+      close();
+      break;
+    case "Escape":
+      e.preventDefault();
+      close();
+      break;
+    case "Tab":
+      close();
+      break;
+    default:
+      if (isPrintableKey(e)) {
+        e.preventDefault();
+        const i = typeahead(e.key, active);
+        if (i >= 0) move(i);
+      }
+  }
+}
 function Select({
   options,
   value,
@@ -538,112 +754,24 @@ function Select({
   const selectedOption = selectedIndex >= 0 ? options[selectedIndex] : void 0;
   const optionId = (i) => `${listId}-opt-${i}`;
   useOutsideClick([rootRef], () => setOpen(false), open);
-  const scrollTo = (i) => {
-    if (i < 0) return;
-    requestAnimationFrame(() => document.getElementById(optionId(i))?.scrollIntoView?.({ block: "nearest" }));
-  };
   const move = (i) => {
     setActive(i);
-    scrollTo(i);
+    if (i >= 0) requestAnimationFrame(() => document.getElementById(optionId(i))?.scrollIntoView?.({ block: "nearest" }));
   };
-  const enabledIndex = (from, dir) => {
-    for (let i = from; i >= 0 && i < options.length; i += dir) if (!options[i].disabled) return i;
-    return -1;
-  };
-  const first = () => enabledIndex(0, 1);
-  const last = () => enabledIndex(options.length - 1, -1);
   const openList = (at) => {
     if (isDisabled) return;
     setOpen(true);
-    const i = at ?? (selectedIndex >= 0 ? selectedIndex : first());
-    move(i);
+    const fallback = selectedIndex >= 0 && !options[selectedIndex]?.disabled ? selectedIndex : findEnabledOptionIndex(options, 0, 1);
+    move(at ?? fallback);
   };
   const commit = (i) => {
     const o = options[i];
     if (isDisabled || !o || o.disabled) return;
     setSelected(o.value);
   };
-  const close = () => setOpen(false);
-  const onKeyDown = (e) => {
-    if (isDisabled) return;
-    const k2 = e.key;
-    if (!open) {
-      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(k2)) {
-        e.preventDefault();
-        if (k2 === "ArrowUp" && selectedIndex < 0) openList(last());
-        else openList();
-      } else if (k2 === "Home") {
-        e.preventDefault();
-        openList(first());
-      } else if (k2 === "End") {
-        e.preventDefault();
-        openList(last());
-      } else if (isPrintableKey(e)) {
-        e.preventDefault();
-        const i = typeahead(e.key, selectedIndex);
-        openList(i >= 0 ? i : void 0);
-      }
-      return;
-    }
-    switch (k2) {
-      case "ArrowDown": {
-        e.preventDefault();
-        if (e.altKey) return;
-        const n2 = enabledIndex(active + 1, 1);
-        if (n2 >= 0) move(n2);
-        break;
-      }
-      case "ArrowUp": {
-        e.preventDefault();
-        if (e.altKey) {
-          commit(active);
-          close();
-          return;
-        }
-        const n2 = enabledIndex(active - 1, -1);
-        if (n2 >= 0) move(n2);
-        break;
-      }
-      case "Home":
-        e.preventDefault();
-        move(first());
-        break;
-      case "End":
-        e.preventDefault();
-        move(last());
-        break;
-      case "PageDown": {
-        e.preventDefault();
-        const n2 = enabledIndex(Math.min(active + 10, options.length - 1), -1);
-        if (n2 >= 0) move(n2);
-        break;
-      }
-      case "PageUp": {
-        e.preventDefault();
-        const n2 = enabledIndex(Math.max(active - 10, 0), 1);
-        if (n2 >= 0) move(n2);
-        break;
-      }
-      case "Enter":
-      case " ":
-        e.preventDefault();
-        commit(active);
-        close();
-        break;
-      case "Escape":
-        e.preventDefault();
-        close();
-        break;
-      case "Tab":
-        close();
-        break;
-      default:
-        if (isPrintableKey(e)) {
-          e.preventDefault();
-          const i = typeahead(e.key, active);
-          if (i >= 0) move(i);
-        }
-    }
+  const close = () => {
+    typeahead.reset();
+    setOpen(false);
   };
   return /* @__PURE__ */ jsx(FormField, { label, hint, error, required, hideLabel, id, className, children: ({ labelId, ...field }) => /* @__PURE__ */ jsxs("div", { ref: rootRef, css: { position: "relative" }, children: [
     /* @__PURE__ */ jsxs(
@@ -653,21 +781,21 @@ function Select({
         ref: triggerRef,
         role: "combobox",
         tabIndex: isDisabled ? -1 : 0,
-        "aria-controls": listId,
+        "aria-controls": open ? listId : void 0,
         "aria-expanded": open,
         "aria-haspopup": "listbox",
         "aria-labelledby": label != null ? labelId : void 0,
         "aria-label": label == null ? ariaLabel : void 0,
         "aria-disabled": isDisabled || void 0,
         "aria-activedescendant": open && active >= 0 ? optionId(active) : void 0,
-        css: [controlCss, triggerCss$1, size === "sm" && { minHeight: tokens.control.heightSm, padding: "5px 10px" }],
+        css: [controlCss, triggerCss$1, size === "sm" && triggerSmCss],
         onClick: () => open ? close() : openList(),
-        onKeyDown,
+        onKeyDown: (e) => handleSelectKeyDown(e, { isDisabled, open, active, selectedIndex, options, openList, move, commit, close, typeahead }),
         onBlur: (e) => {
           if (!rootRef.current?.contains(e.relatedTarget)) close();
         },
         children: [
-          /* @__PURE__ */ jsx("span", { id: `${field.id}-value`, css: [!selectedOption && placeholderCss, { minWidth: 0, overflowWrap: "anywhere", whiteSpace: "normal" }], children: selectedOption ? selectedOption.label : placeholder }),
+          /* @__PURE__ */ jsx("span", { id: `${field.id}-value`, css: [!selectedOption && placeholderCss, valueTextCss], children: selectedOption ? selectedOption.label : placeholder }),
           /* @__PURE__ */ jsx(ChevronDown, { css: chevronCss })
         ]
       }
@@ -692,15 +820,88 @@ function Select({
         children: [
           /* @__PURE__ */ jsxs("span", { children: [
             o.label,
-            o.description && /* @__PURE__ */ jsx("span", { css: descCss$2, children: o.description })
+            o.description && /* @__PURE__ */ jsx("span", { css: descCss$3, children: o.description })
           ] }),
           o.value === selected && /* @__PURE__ */ jsx(CheckIcon, {})
         ]
       },
       o.value
     )) }),
-    name && /* @__PURE__ */ jsx("input", { type: "hidden", name, value: selected ?? "" })
+    name && /* @__PURE__ */ jsx("input", { type: "hidden", name, value: selected ?? "", disabled: isDisabled })
   ] }) });
+}
+const emptyCss = css`
+  padding: 10px;
+  color: ${tokens.color.muted};
+  font-size: ${tokens.font.size.sm};
+`;
+const chevronWrapCss = css`
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  pointer-events: none;
+`;
+const listResetCss = css`
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+`;
+const descCss$2 = css`
+  display: block;
+  color: ${tokens.color.muted};
+  font-size: ${tokens.font.size.xs};
+  font-weight: 400;
+`;
+function ComboboxListbox({
+  listId,
+  placement,
+  labelId,
+  ariaLabel,
+  results,
+  selected,
+  active,
+  emptyText,
+  optionId,
+  onHover,
+  onCommit
+}) {
+  return /* @__PURE__ */ jsxs("div", { "data-placement": placement, css: [listboxCss, { padding: 0 }], children: [
+    /* @__PURE__ */ jsx(
+      "ul",
+      {
+        role: "listbox",
+        id: listId,
+        "aria-labelledby": labelId,
+        "aria-label": ariaLabel,
+        css: listResetCss,
+        children: results.map((o, i) => /* @__PURE__ */ jsxs(
+          "li",
+          {
+            id: optionId(i),
+            role: "option",
+            "aria-selected": o.value === selected,
+            "aria-disabled": o.disabled || void 0,
+            "data-active": i === active,
+            css: optionCss,
+            onMouseDown: (e) => e.preventDefault(),
+            onMouseMove: () => !o.disabled && active !== i && onHover(i),
+            onClick: () => onCommit(o),
+            children: [
+              /* @__PURE__ */ jsxs("span", { children: [
+                o.label,
+                o.description && /* @__PURE__ */ jsx("span", { css: descCss$2, children: o.description })
+              ] }),
+              o.value === selected && /* @__PURE__ */ jsx(CheckIcon, {})
+            ]
+          },
+          o.value
+        ))
+      }
+    ),
+    results.length === 0 && /* @__PURE__ */ jsx("div", { role: "status", css: emptyCss, children: emptyText })
+  ] });
 }
 const norm = (s) => s.toLowerCase().replace(/ё/g, "е").replace(/[_/]+/g, " ");
 function defaultComboboxFilter(o, q) {
@@ -709,30 +910,61 @@ function defaultComboboxFilter(o, q) {
   const hay = norm([o.label, o.value, ...o.keywords ?? []].join(" "));
   return query.split(/\s+/).every((part) => hay.includes(part));
 }
-const emptyCss = css`
-  padding: 10px;
-  color: ${tokens.color.muted};
-  font-size: ${tokens.font.size.sm};
-`;
-function Combobox({
+function stepEnabledOption(results, from, dir) {
+  const n2 = results.length;
+  if (!n2) return -1;
+  for (let k2 = 1; k2 <= n2; k2++) {
+    const i = ((from + dir * k2) % n2 + n2) % n2;
+    if (!results[i].disabled) return i;
+  }
+  return -1;
+}
+function handleComboboxKeyDown(e, ctx) {
+  const { open, active, dirty, results, openList, move, commit, close, reset } = ctx;
+  switch (e.key) {
+    case "ArrowDown":
+      e.preventDefault();
+      if (!open) openList(e.altKey ? void 0 : stepEnabledOption(results, -1, 1));
+      else move(stepEnabledOption(results, active, 1));
+      break;
+    case "ArrowUp":
+      e.preventDefault();
+      if (!open) openList(stepEnabledOption(results, results.length, -1));
+      else move(stepEnabledOption(results, active < 0 ? results.length : active, -1));
+      break;
+    case "Enter":
+      if (open) {
+        e.preventDefault();
+        const targetIndex = active >= 0 ? active : dirty ? stepEnabledOption(results, -1, 1) : -1;
+        if (targetIndex >= 0) commit(results[targetIndex]);
+      }
+      break;
+    case "Escape":
+      if (open) {
+        e.preventDefault();
+        close();
+      }
+      reset();
+      break;
+    case "Tab":
+      if (open && active >= 0 && dirty) commit(results[active]);
+      else {
+        close();
+        reset();
+      }
+      break;
+  }
+}
+function useComboboxState({
   options,
   value,
-  defaultValue = null,
+  defaultValue,
   onChange,
-  placeholder = "Начните вводить",
-  disabled: disabledProp,
-  name,
-  emptyText = "Ничего не найдено",
-  filter = defaultComboboxFilter,
-  maxResults = 100,
-  label,
-  hint,
-  error,
-  required,
-  hideLabel,
-  id,
-  className,
-  "aria-label": ariaLabel
+  filter,
+  maxResults,
+  disabled,
+  listId,
+  rootRef
 }) {
   const [selected, setSelected] = useControllableState(value, defaultValue, (v) => {
     if (v !== null) onChange?.(v);
@@ -742,11 +974,6 @@ function Combobox({
   const [dirty, setDirty] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const rootRef = useRef(null);
-  const inputRef = useRef(null);
-  const disabled = useFieldsetDisabled(rootRef, disabledProp);
-  const listId = `${useId()}-listbox`;
-  const placement = usePopoverPlacement(inputRef, open, 290);
   const prevValueRef = useRef(value);
   useEffect(() => {
     if (value !== void 0 && value !== prevValueRef.current) {
@@ -779,26 +1006,13 @@ function Combobox({
     setOpen(false);
     setActive(-1);
   };
-  useOutsideClick(
-    [rootRef],
-    () => {
-      close();
-      reset();
-    },
-    open
-  );
+  useOutsideClick([rootRef], () => {
+    close();
+    reset();
+  }, open);
   const move = (i) => {
     setActive(i);
     requestAnimationFrame(() => document.getElementById(optionId(i))?.scrollIntoView?.({ block: "nearest" }));
-  };
-  const step = (from, dir) => {
-    const n2 = results.length;
-    if (!n2) return -1;
-    for (let k2 = 1; k2 <= n2; k2++) {
-      const i = ((from + dir * k2) % n2 + n2) % n2;
-      if (!results[i].disabled) return i;
-    }
-    return -1;
   };
   const openList = (fallback) => {
     if (disabled) return;
@@ -814,47 +1028,50 @@ function Combobox({
     setQuery(o.label);
     close();
   };
-  const onKeyDown = (e) => {
-    switch (e.key) {
-      case "ArrowDown":
-        e.preventDefault();
-        if (!open) {
-          openList(e.altKey ? void 0 : step(-1, 1));
-          return;
-        }
-        move(step(active, 1));
-        break;
-      case "ArrowUp":
-        e.preventDefault();
-        if (!open) {
-          openList(step(results.length, -1));
-          return;
-        }
-        move(step(active < 0 ? results.length : active, -1));
-        break;
-      case "Enter":
-        if (open) {
-          e.preventDefault();
-          const targetIndex = active >= 0 ? active : dirty ? step(-1, 1) : -1;
-          if (targetIndex >= 0) commit(results[targetIndex]);
-        }
-        break;
-      case "Escape":
-        if (open) {
-          e.preventDefault();
-          close();
-        }
-        reset();
-        break;
-      case "Tab":
-        if (open && active >= 0 && dirty) commit(results[active]);
-        else {
-          close();
-          reset();
-        }
-        break;
-    }
+  const onInputChange = (nextQuery) => {
+    setQuery(nextQuery);
+    setDirty(true);
+    setOpen(true);
+    setActive(-1);
   };
+  return { selected, query, dirty, open, active, results, optionId, setActive, openList, move, commit, close, reset, onInputChange };
+}
+function Combobox({
+  options,
+  value,
+  defaultValue = null,
+  onChange,
+  placeholder = "Начните вводить",
+  disabled: disabledProp,
+  name,
+  emptyText = "Ничего не найдено",
+  filter = defaultComboboxFilter,
+  maxResults = 100,
+  label,
+  hint,
+  error,
+  required,
+  hideLabel,
+  id,
+  className,
+  "aria-label": ariaLabel
+}) {
+  const rootRef = useRef(null);
+  const inputRef = useRef(null);
+  const disabled = useFieldsetDisabled(rootRef, disabledProp);
+  const listId = `${useId()}-listbox`;
+  const state = useComboboxState({
+    options,
+    value,
+    defaultValue,
+    onChange,
+    filter,
+    maxResults,
+    disabled,
+    listId,
+    rootRef
+  });
+  const placement = usePopoverPlacement(inputRef, state.open, 290);
   return /* @__PURE__ */ jsx(FormField, { label, hint, error, required, hideLabel, id, className, children: ({ labelId, ...field }) => /* @__PURE__ */ jsxs("div", { ref: rootRef, css: { position: "relative" }, children: [
     /* @__PURE__ */ jsx(
       "input",
@@ -866,73 +1083,42 @@ function Combobox({
         autoComplete: "off",
         spellCheck: false,
         "aria-autocomplete": "list",
-        "aria-expanded": open,
-        "aria-controls": listId,
+        "aria-expanded": state.open,
+        "aria-controls": state.open ? listId : void 0,
         "aria-label": label == null ? ariaLabel : void 0,
-        "aria-activedescendant": open && active >= 0 ? optionId(active) : void 0,
+        "aria-activedescendant": state.open && state.active >= 0 ? state.optionId(state.active) : void 0,
         disabled,
         placeholder,
-        value: query,
+        value: state.query,
         css: [controlCss, { paddingRight: 36 }],
-        onChange: (e) => {
-          setQuery(e.target.value);
-          setDirty(true);
-          setOpen(true);
-          setActive(-1);
-        },
-        onClick: () => !open && openList(),
-        onKeyDown,
+        onChange: (e) => state.onInputChange(e.target.value),
+        onClick: () => !state.open && state.openList(),
+        onKeyDown: (e) => handleComboboxKeyDown(e, state),
         onBlur: (e) => {
           if (rootRef.current?.contains(e.relatedTarget)) return;
-          close();
-          reset();
+          state.close();
+          state.reset();
         }
       }
     ),
-    /* @__PURE__ */ jsx(
-      "span",
+    /* @__PURE__ */ jsx("span", { "aria-hidden": "true", css: chevronWrapCss, children: /* @__PURE__ */ jsx(ChevronDown, { css: [chevronCss, state.open && { transform: "rotate(180deg)" }] }) }),
+    state.open && /* @__PURE__ */ jsx(
+      ComboboxListbox,
       {
-        "aria-hidden": "true",
-        css: { position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", display: "inline-flex", pointerEvents: "none" },
-        children: /* @__PURE__ */ jsx(ChevronDown, { css: [chevronCss, open && { transform: "rotate(180deg)" }] })
+        listId,
+        placement,
+        labelId: label != null ? labelId : void 0,
+        ariaLabel: label == null ? ariaLabel : void 0,
+        results: state.results,
+        selected: state.selected,
+        active: state.active,
+        emptyText,
+        optionId: state.optionId,
+        onHover: state.setActive,
+        onCommit: state.commit
       }
     ),
-    open && /* @__PURE__ */ jsxs("div", { "data-placement": placement, css: [listboxCss, { padding: 0 }], children: [
-      /* @__PURE__ */ jsx(
-        "ul",
-        {
-          role: "listbox",
-          id: listId,
-          "aria-labelledby": label != null ? labelId : void 0,
-          "aria-label": label == null ? ariaLabel : void 0,
-          css: { listStyle: "none", margin: 0, padding: 6 },
-          children: results.map((o, i) => /* @__PURE__ */ jsxs(
-            "li",
-            {
-              id: optionId(i),
-              role: "option",
-              "aria-selected": o.value === selected,
-              "aria-disabled": o.disabled || void 0,
-              "data-active": i === active,
-              css: optionCss,
-              onMouseDown: (e) => e.preventDefault(),
-              onMouseMove: () => !o.disabled && active !== i && setActive(i),
-              onClick: () => commit(o),
-              children: [
-                /* @__PURE__ */ jsxs("span", { children: [
-                  o.label,
-                  o.description && /* @__PURE__ */ jsx("span", { css: { display: "block", color: tokens.color.muted, fontSize: tokens.font.size.xs, fontWeight: 400 }, children: o.description })
-                ] }),
-                o.value === selected && /* @__PURE__ */ jsx(CheckIcon, {})
-              ]
-            },
-            o.value
-          ))
-        }
-      ),
-      results.length === 0 && /* @__PURE__ */ jsx("div", { role: "status", css: emptyCss, children: emptyText })
-    ] }),
-    name && /* @__PURE__ */ jsx("input", { type: "hidden", name, value: selected ?? "" })
+    name && /* @__PURE__ */ jsx("input", { type: "hidden", name, value: state.selected ?? "", disabled })
   ] }) });
 }
 const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -1012,6 +1198,75 @@ const RU_WEEKDAYS = ["понедельник", "вторник", "среда", "
 function formatRuDate(v) {
   return `${v.d} ${RU_MONTHS_GENITIVE[v.m]} ${v.y}`;
 }
+function isYmdDisabled(v, { minY, maxY, isDateDisabled }) {
+  return minY != null && compareYmd(v, minY) < 0 || maxY != null && compareYmd(v, maxY) > 0 || Boolean(isDateDisabled?.(toIsoDate(v)));
+}
+function clampYmd(v, minY, maxY) {
+  if (minY && compareYmd(v, minY) < 0) return minY;
+  if (maxY && compareYmd(v, maxY) > 0) return maxY;
+  return v;
+}
+function buildCalendarRows(focused) {
+  const first = { y: focused.y, m: focused.m, d: 1 };
+  const lead = weekdayMon(first);
+  const dim = daysInMonth(focused.y, focused.m);
+  const cells = [];
+  for (let i = 0; i < 42; i++) {
+    const d = i - lead + 1;
+    cells.push(d >= 1 && d <= dim ? { y: focused.y, m: focused.m, d } : null);
+  }
+  return Array.from({ length: 6 }, (_, r) => cells.slice(r * 7, r * 7 + 7));
+}
+function getMonthNavState(focused, minY, maxY) {
+  const first = { y: focused.y, m: focused.m, d: 1 };
+  const prevMonthLast = addDays(first, -1);
+  const nextMonthFirst = addMonths(first, 1);
+  return {
+    prevDisabled: minY != null && compareYmd(prevMonthLast, minY) < 0,
+    nextDisabled: maxY != null && compareYmd(nextMonthFirst, maxY) > 0
+  };
+}
+function nextDateForKey(focused, key, shiftKey) {
+  switch (key) {
+    case "ArrowRight":
+      return addDays(focused, 1);
+    case "ArrowLeft":
+      return addDays(focused, -1);
+    case "ArrowDown":
+      return addDays(focused, 7);
+    case "ArrowUp":
+      return addDays(focused, -7);
+    case "Home":
+      return addDays(focused, -weekdayMon(focused));
+    case "End":
+      return addDays(focused, 6 - weekdayMon(focused));
+    case "PageUp":
+      return addMonths(focused, shiftKey ? -12 : -1);
+    case "PageDown":
+      return addMonths(focused, shiftKey ? 12 : 1);
+    default:
+      return null;
+  }
+}
+function handleCalendarDialogKey(e, dialogEl, onClose) {
+  if (e.key === "Escape") {
+    e.preventDefault();
+    e.stopPropagation();
+    onClose();
+    return;
+  }
+  if (e.key === "Tab" && dialogEl) {
+    const nodes = Array.from(dialogEl.querySelectorAll('button:not(:disabled), [tabindex="0"]'));
+    if (!nodes.length) return;
+    if (e.shiftKey && document.activeElement === nodes[0]) {
+      e.preventDefault();
+      nodes[nodes.length - 1].focus();
+    } else if (!e.shiftKey && document.activeElement === nodes[nodes.length - 1]) {
+      e.preventDefault();
+      nodes[0].focus();
+    }
+  }
+}
 const triggerCss = css`
   display: flex;
   align-items: center;
@@ -1063,17 +1318,9 @@ const navBtnCss = css`
   background: transparent;
   color: ${tokens.color.pine};
   cursor: pointer;
-  &:hover:not(:disabled) {
-    background: ${tokens.color.pineSoft};
-  }
-  &:focus-visible {
-    outline: 2px solid ${tokens.color.pine};
-    outline-offset: 1px;
-  }
-  &:disabled {
-    color: ${tokens.color.disabledInk};
-    cursor: not-allowed;
-  }
+  &:hover:not(:disabled) { background: ${tokens.color.pineSoft}; }
+  &:focus-visible { outline: 2px solid ${tokens.color.pine}; outline-offset: 1px; }
+  &:disabled { color: ${tokens.color.disabledInk}; cursor: not-allowed; }
 `;
 const gridCss = css`
   width: 100%;
@@ -1086,19 +1333,13 @@ const gridCss = css`
     font-weight: ${tokens.font.weight.medium};
     text-align: center;
   }
-  th[data-weekend='true'] {
-    color: ${tokens.color.coral};
-  }
-  td {
-    padding: 1px;
-    text-align: center;
-  }
+  th[data-weekend='true'] { color: ${tokens.color.coral}; }
+  td { padding: 1px; text-align: center; }
 `;
 const dayCss = css`
   cursor: pointer;
   outline: none;
   user-select: none;
-
   & > span {
     display: flex;
     align-items: center;
@@ -1110,31 +1351,17 @@ const dayCss = css`
     font-variant-numeric: tabular-nums;
     transition: ${transition(["background-color", "color"], "fast")};
   }
-  &[data-weekend='true'] > span {
-    color: ${tokens.color.coral};
-  }
-  &:hover:not([aria-disabled='true']) > span {
-    background: ${tokens.color.pineSoft};
-  }
-  &[aria-current='date'] > span {
-    box-shadow: inset 0 0 0 1px ${tokens.color.pine};
-  }
+  &[data-weekend='true'] > span { color: ${tokens.color.coral}; }
+  &:hover:not([aria-disabled='true']) > span { background: ${tokens.color.pineSoft}; }
+  &[aria-current='date'] > span { box-shadow: inset 0 0 0 1px ${tokens.color.pine}; }
   &[aria-selected='true'] > span {
     background: ${tokens.color.pine};
     color: #fff;
     font-weight: ${tokens.font.weight.semibold};
   }
-  &[aria-disabled='true'] {
-    cursor: not-allowed;
-  }
-  &[aria-disabled='true'] > span {
-    color: ${tokens.color.disabledInk};
-    text-decoration: line-through;
-  }
-  &:focus-visible > span {
-    outline: 2px solid ${tokens.color.pine};
-    outline-offset: 1px;
-  }
+  &[aria-disabled='true'] { cursor: not-allowed; }
+  &[aria-disabled='true'] > span { color: ${tokens.color.disabledInk}; text-decoration: line-through; }
+  &:focus-visible > span { outline: 2px solid ${tokens.color.pine}; outline-offset: 1px; }
 `;
 const footCss$1 = css`
   display: flex;
@@ -1154,18 +1381,91 @@ const textBtnCss = css`
   font-size: ${tokens.font.size.sm};
   font-weight: ${tokens.font.weight.semibold};
   cursor: pointer;
-  &:hover:not(:disabled) {
-    background: ${tokens.color.pineSoft};
-  }
-  &:focus-visible {
-    outline: 2px solid ${tokens.color.pine};
-    outline-offset: 1px;
-  }
-  &:disabled {
-    color: ${tokens.color.disabledInk};
-    cursor: not-allowed;
-  }
+  &:hover:not(:disabled) { background: ${tokens.color.pineSoft}; }
+  &:focus-visible { outline: 2px solid ${tokens.color.pine}; outline-offset: 1px; }
+  &:disabled { color: ${tokens.color.disabledInk}; cursor: not-allowed; }
 `;
+function CalendarGrid({
+  dialogRef,
+  gridRef,
+  dialogId,
+  headingId,
+  placement,
+  focused,
+  selected,
+  today,
+  prevDisabled,
+  nextDisabled,
+  todayDisabled,
+  todayLabel,
+  clearLabel,
+  clearable,
+  isDisabled,
+  onPrevMonth,
+  onNextMonth,
+  onSelectDate,
+  onSelectToday,
+  onClear,
+  onGridKey,
+  onDialogKey
+}) {
+  const rows = buildCalendarRows(focused);
+  return /* @__PURE__ */ jsxs(
+    "div",
+    {
+      ref: dialogRef,
+      id: dialogId,
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-labelledby": headingId,
+      "data-placement": placement,
+      css: dialogCss,
+      onKeyDown: onDialogKey,
+      children: [
+        /* @__PURE__ */ jsxs("div", { css: headCss$2, children: [
+          /* @__PURE__ */ jsx("button", { type: "button", css: navBtnCss, "aria-label": "Предыдущий месяц", disabled: prevDisabled, onClick: onPrevMonth, children: /* @__PURE__ */ jsx(ChevronLeft, {}) }),
+          /* @__PURE__ */ jsxs("h2", { id: headingId, "aria-live": "polite", children: [
+            RU_MONTHS[focused.m],
+            " ",
+            focused.y
+          ] }),
+          /* @__PURE__ */ jsx("button", { type: "button", css: navBtnCss, "aria-label": "Следующий месяц", disabled: nextDisabled, onClick: onNextMonth, children: /* @__PURE__ */ jsx(ChevronRight, {}) })
+        ] }),
+        /* @__PURE__ */ jsxs("table", { ref: gridRef, role: "grid", "aria-labelledby": headingId, css: gridCss, onKeyDown: onGridKey, children: [
+          /* @__PURE__ */ jsx("thead", { children: /* @__PURE__ */ jsx("tr", { children: RU_WEEKDAYS_SHORT.map((w, i) => /* @__PURE__ */ jsx("th", { scope: "col", abbr: RU_WEEKDAYS[i], "data-weekend": i >= 5, children: w }, w)) }) }),
+          /* @__PURE__ */ jsx("tbody", { children: rows.map((row, r) => /* @__PURE__ */ jsx("tr", { children: row.map((c, i) => {
+            if (!c) return /* @__PURE__ */ jsx("td", { role: "gridcell" }, i);
+            const isSel = selected != null && compareYmd(c, selected) === 0;
+            const isFocus = compareYmd(c, focused) === 0;
+            const isToday = compareYmd(c, today) === 0;
+            const dis = isDisabled(c);
+            return /* @__PURE__ */ jsx(
+              "td",
+              {
+                role: "gridcell",
+                css: dayCss,
+                "data-date": toIsoDate(c),
+                "data-weekend": i >= 5,
+                tabIndex: isFocus ? 0 : -1,
+                "aria-selected": isSel,
+                "aria-disabled": dis || void 0,
+                "aria-current": isToday ? "date" : void 0,
+                "aria-label": `${formatRuDate(c)}, ${RU_WEEKDAYS[i]}`,
+                onClick: () => !dis && onSelectDate(c),
+                children: /* @__PURE__ */ jsx("span", { "aria-hidden": "true", children: c.d })
+              },
+              i
+            );
+          }) }, r)) })
+        ] }),
+        /* @__PURE__ */ jsxs("div", { css: footCss$1, children: [
+          /* @__PURE__ */ jsx("button", { type: "button", css: textBtnCss, disabled: todayDisabled, onClick: onSelectToday, children: todayLabel }),
+          clearable && /* @__PURE__ */ jsx("button", { type: "button", css: textBtnCss, disabled: selected == null, onClick: onClear, children: clearLabel })
+        ] })
+      ]
+    }
+  );
+}
 function DatePicker({
   value,
   defaultValue = null,
@@ -1198,20 +1498,16 @@ function DatePicker({
   const [focused, setFocused] = useState(selected ?? today);
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
-  const disabled = useFieldsetDisabled(rootRef, disabledProp);
   const dialogRef = useRef(null);
   const gridRef = useRef(null);
   const focusGrid = useRef(false);
+  const disabled = useFieldsetDisabled(rootRef, disabledProp);
   const uid = useId();
   const headingId = `${uid}-heading`;
   const dialogId = `${uid}-dialog`;
   const placement = usePopoverPlacement(triggerRef, open, 380);
-  const isDisabled = (v) => minY != null && compareYmd(v, minY) < 0 || maxY != null && compareYmd(v, maxY) > 0 || Boolean(isDateDisabled?.(toIsoDate(v)));
-  const clamp = (v) => {
-    if (minY && compareYmd(v, minY) < 0) return minY;
-    if (maxY && compareYmd(v, maxY) > 0) return maxY;
-    return v;
-  };
+  const isDisabled = (v) => isYmdDisabled(v, { minY, maxY, isDateDisabled });
+  const clamp = (v) => clampYmd(v, minY, maxY);
   const close = (restoreFocus = true) => {
     setOpen(false);
     if (restoreFocus) triggerRef.current?.focus();
@@ -1225,18 +1521,13 @@ function DatePicker({
     }
     if (!open || !focusGrid.current) return;
     focusGrid.current = false;
-    const cell = gridRef.current?.querySelector('[tabindex="0"]');
-    cell?.focus();
-  });
+    gridRef.current?.querySelector('[tabindex="0"]')?.focus();
+  }, [disabled, open, focused]);
   const openDialog = () => {
     if (disabled) return;
     setFocused(clamp(selected ?? today));
     focusGrid.current = true;
     setOpen(true);
-  };
-  const moveFocus = (v) => {
-    setFocused(v);
-    focusGrid.current = true;
   };
   const choose = (v) => {
     if (disabled || isDisabled(v)) return;
@@ -1244,80 +1535,18 @@ function DatePicker({
     close();
   };
   const onGridKey = (e) => {
-    let next = null;
-    switch (e.key) {
-      case "ArrowRight":
-        next = addDays(focused, 1);
-        break;
-      case "ArrowLeft":
-        next = addDays(focused, -1);
-        break;
-      case "ArrowDown":
-        next = addDays(focused, 7);
-        break;
-      case "ArrowUp":
-        next = addDays(focused, -7);
-        break;
-      case "Home":
-        next = addDays(focused, -weekdayMon(focused));
-        break;
-      case "End":
-        next = addDays(focused, 6 - weekdayMon(focused));
-        break;
-      case "PageUp":
-        next = addMonths(focused, e.shiftKey ? -12 : -1);
-        break;
-      case "PageDown":
-        next = addMonths(focused, e.shiftKey ? 12 : 1);
-        break;
-      case "Enter":
-      case " ":
-        e.preventDefault();
-        choose(focused);
-        return;
-      default:
-        return;
-    }
-    e.preventDefault();
-    moveFocus(clamp(next));
-  };
-  const onDialogKey = (e) => {
-    if (e.key === "Escape") {
+    if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      e.stopPropagation();
-      close();
+      choose(focused);
       return;
     }
-    if (e.key === "Tab" && dialogRef.current) {
-      const nodes = Array.from(
-        dialogRef.current.querySelectorAll('button:not(:disabled), [tabindex="0"]')
-      );
-      if (!nodes.length) return;
-      const firstEl = nodes[0];
-      const lastEl = nodes[nodes.length - 1];
-      if (e.shiftKey && document.activeElement === firstEl) {
-        e.preventDefault();
-        lastEl.focus();
-      } else if (!e.shiftKey && document.activeElement === lastEl) {
-        e.preventDefault();
-        firstEl.focus();
-      }
-    }
+    const next = nextDateForKey(focused, e.key, e.shiftKey);
+    if (!next) return;
+    e.preventDefault();
+    setFocused(clamp(next));
+    focusGrid.current = true;
   };
-  const first = { y: focused.y, m: focused.m, d: 1 };
-  const lead = weekdayMon(first);
-  const dim = daysInMonth(focused.y, focused.m);
-  const cells = [];
-  for (let i = 0; i < 42; i++) {
-    const d = i - lead + 1;
-    cells.push(d >= 1 && d <= dim ? { y: focused.y, m: focused.m, d } : null);
-  }
-  const rows = Array.from({ length: 6 }, (_, r) => cells.slice(r * 7, r * 7 + 7));
-  const prevMonthLast = addDays(first, -1);
-  const nextMonthFirst = addMonths(first, 1);
-  const prevDisabled = minY != null && compareYmd(prevMonthLast, minY) < 0;
-  const nextDisabled = maxY != null && compareYmd(nextMonthFirst, maxY) > 0;
-  const todayDisabled = isDisabled(today);
+  const { prevDisabled, nextDisabled } = getMonthNavState(focused, minY, maxY);
   return /* @__PURE__ */ jsx(FormField, { label, hint, error, required, hideLabel, id, className, children: ({ labelId, ...field }) => /* @__PURE__ */ jsxs("div", { ref: rootRef, css: { position: "relative" }, children: [
     /* @__PURE__ */ jsxs(
       "button",
@@ -1345,96 +1574,38 @@ function DatePicker({
         ]
       }
     ),
-    name && /* @__PURE__ */ jsx("input", { type: "hidden", name, value: selected ? toIsoDate(selected) : "" }),
-    open && /* @__PURE__ */ jsxs(
-      "div",
+    name && /* @__PURE__ */ jsx("input", { type: "hidden", name, value: selected ? toIsoDate(selected) : "", disabled }),
+    open && /* @__PURE__ */ jsx(
+      CalendarGrid,
       {
-        ref: dialogRef,
-        id: dialogId,
-        role: "dialog",
-        "aria-modal": "false",
-        "aria-labelledby": headingId,
-        "data-placement": placement,
-        css: dialogCss,
-        onKeyDown: onDialogKey,
-        children: [
-          /* @__PURE__ */ jsxs("div", { css: headCss$2, children: [
-            /* @__PURE__ */ jsx(
-              "button",
-              {
-                type: "button",
-                css: navBtnCss,
-                "aria-label": "Предыдущий месяц",
-                disabled: prevDisabled,
-                onClick: () => setFocused(clamp(addMonths(focused, -1))),
-                children: /* @__PURE__ */ jsx(ChevronLeft, {})
-              }
-            ),
-            /* @__PURE__ */ jsxs("h2", { id: headingId, "aria-live": "polite", children: [
-              RU_MONTHS[focused.m],
-              " ",
-              focused.y
-            ] }),
-            /* @__PURE__ */ jsx(
-              "button",
-              {
-                type: "button",
-                css: navBtnCss,
-                "aria-label": "Следующий месяц",
-                disabled: nextDisabled,
-                onClick: () => setFocused(clamp(addMonths(focused, 1))),
-                children: /* @__PURE__ */ jsx(ChevronRight, {})
-              }
-            )
-          ] }),
-          /* @__PURE__ */ jsxs("table", { ref: gridRef, role: "grid", "aria-labelledby": headingId, css: gridCss, onKeyDown: onGridKey, children: [
-            /* @__PURE__ */ jsx("thead", { children: /* @__PURE__ */ jsx("tr", { children: RU_WEEKDAYS_SHORT.map((w, i) => /* @__PURE__ */ jsx("th", { scope: "col", abbr: RU_WEEKDAYS[i], "data-weekend": i >= 5, children: w }, w)) }) }),
-            /* @__PURE__ */ jsx("tbody", { children: rows.map((row, r) => /* @__PURE__ */ jsx("tr", { children: row.map((c, i) => {
-              if (!c) return /* @__PURE__ */ jsx("td", { role: "gridcell" }, i);
-              const isSel = selected != null && compareYmd(c, selected) === 0;
-              const isFocus = compareYmd(c, focused) === 0;
-              const isToday = compareYmd(c, today) === 0;
-              const dis = isDisabled(c);
-              return /* @__PURE__ */ jsx(
-                "td",
-                {
-                  role: "gridcell",
-                  css: dayCss,
-                  "data-date": toIsoDate(c),
-                  "data-weekend": i >= 5,
-                  tabIndex: isFocus ? 0 : -1,
-                  "aria-selected": isSel,
-                  "aria-disabled": dis || void 0,
-                  "aria-current": isToday ? "date" : void 0,
-                  "aria-label": `${formatRuDate(c)}, ${RU_WEEKDAYS[i]}`,
-                  onClick: () => {
-                    if (dis) return;
-                    setFocused(c);
-                    choose(c);
-                  },
-                  children: /* @__PURE__ */ jsx("span", { "aria-hidden": "true", children: c.d })
-                },
-                i
-              );
-            }) }, r)) })
-          ] }),
-          /* @__PURE__ */ jsxs("div", { css: footCss$1, children: [
-            /* @__PURE__ */ jsx("button", { type: "button", css: textBtnCss, disabled: todayDisabled, onClick: () => choose(today), children: todayLabel }),
-            clearable && /* @__PURE__ */ jsx(
-              "button",
-              {
-                type: "button",
-                css: textBtnCss,
-                disabled: selected == null,
-                onClick: () => {
-                  setSelectedIso(null);
-                  close();
-                },
-                children: clearLabel
-              }
-            )
-          ] })
-        ]
+        dialogRef,
+        gridRef,
+        dialogId,
+        headingId,
+        placement,
+        focused,
+        selected,
+        today,
+        prevDisabled,
+        nextDisabled,
+        todayDisabled: isDisabled(today),
+        todayLabel,
+        clearLabel,
+        clearable,
+        isDisabled,
+        onPrevMonth: () => setFocused(clamp(addMonths(focused, -1))),
+        onNextMonth: () => setFocused(clamp(addMonths(focused, 1))),
+        onSelectDate: (c) => {
+          setFocused(c);
+          choose(c);
+        },
+        onSelectToday: () => choose(today),
+        onClear: () => {
+          setSelectedIso(null);
+          close();
+        },
+        onGridKey,
+        onDialogKey: (e) => handleCalendarDialogKey(e, dialogRef.current, () => close())
       }
     )
   ] }) });
@@ -1477,18 +1648,13 @@ const boxCss$1 = css`
     box-shadow: 0 0 0 3px ${tokens.color.focusRing};
     border-color: ${tokens.color.pine};
   }
-  &[aria-invalid='true'] {
-    border-color: ${tokens.color.coral};
-  }
+  &[aria-invalid='true'] { border-color: ${tokens.color.coral}; }
   &[aria-disabled='true'] {
     background: ${tokens.color.disabledBg};
     border-color: ${tokens.color.line};
     color: ${tokens.color.disabledInk};
   }
-  svg {
-    width: 14px;
-    height: 14px;
-  }
+  svg { width: 14px; height: 14px; }
 `;
 const descCss$1 = css`
   display: block;
@@ -1553,7 +1719,7 @@ function Checkbox({
       /* @__PURE__ */ jsx("span", { id: labelId, children: label }),
       description && /* @__PURE__ */ jsx("span", { id: descId, css: descCss$1, children: description })
     ] }),
-    name && state === true && /* @__PURE__ */ jsx("input", { type: "hidden", name, value })
+    name && state === true && /* @__PURE__ */ jsx("input", { type: "hidden", name, value, disabled: isDisabled })
   ] });
 }
 const rowCss = css`
@@ -1593,25 +1759,22 @@ const trackCss$1 = css`
     box-shadow: 0 1px 2px rgba(10, 43, 37, 0.25);
     transition: ${transition("transform", "base")};
   }
-  &[aria-checked='true'] {
-    background: ${tokens.color.pine};
+  &[aria-checked='true'] { background: ${tokens.color.pine}; }
+  &[aria-checked='true']::after { transform: translateX(16px); }
+  &:focus-visible { outline: 2px solid ${tokens.color.pine}; outline-offset: 2px; }
+  &:disabled { background: ${tokens.color.disabledBg}; }
+  &:disabled::after { box-shadow: none; background: ${tokens.color.surfaceSoft}; }
+  &:disabled[aria-checked='true'] { background: #a9bcb5; }
+`;
+const trackSmCss = css`
+  width: 32px;
+  height: 20px;
+  &::after {
+    width: 14px;
+    height: 14px;
   }
   &[aria-checked='true']::after {
-    transform: translateX(16px);
-  }
-  &:focus-visible {
-    outline: 2px solid ${tokens.color.pine};
-    outline-offset: 2px;
-  }
-  &:disabled {
-    background: ${tokens.color.disabledBg};
-  }
-  &:disabled::after {
-    box-shadow: none;
-    background: ${tokens.color.surfaceSoft};
-  }
-  &:disabled[aria-checked='true'] {
-    background: #a9bcb5;
+    transform: translateX(12px);
   }
 `;
 const descCss = css`
@@ -1638,17 +1801,6 @@ function Switch({
   const switchId = id ?? `rs-${auto}`;
   const labelId = `${switchId}-label`;
   const descId = description ? `${switchId}-desc` : void 0;
-  const small = size === "sm" ? css`
-        width: 32px;
-        height: 20px;
-        &::after {
-          width: 14px;
-          height: 14px;
-        }
-        &[aria-checked='true']::after {
-          transform: translateX(12px);
-        }
-      ` : null;
   return /* @__PURE__ */ jsxs("span", { ref: rootRef, css: rowCss, className, "data-disabled": isDisabled || void 0, children: [
     /* @__PURE__ */ jsx(
       "button",
@@ -1660,7 +1812,7 @@ function Switch({
         "aria-labelledby": labelId,
         "aria-describedby": descId,
         disabled: isDisabled,
-        css: [trackCss$1, small],
+        css: [trackCss$1, size === "sm" && trackSmCss],
         onClick: () => !isDisabled && setOn(!on)
       }
     ),
@@ -1668,8 +1820,28 @@ function Switch({
       /* @__PURE__ */ jsx("span", { id: labelId, children: label }),
       description && /* @__PURE__ */ jsx("span", { id: descId, css: descCss, children: description })
     ] }),
-    name && /* @__PURE__ */ jsx("input", { type: "hidden", name, value: on ? "on" : "off" })
+    name && /* @__PURE__ */ jsx("input", { type: "hidden", name, value: on ? "on" : "off", disabled: isDisabled })
   ] });
+}
+function addTagBatch(current, raw, { max, allowDuplicates, validate }) {
+  let next = [...current];
+  let error = null;
+  for (const r of raw) {
+    const tag = r.trim();
+    if (!tag) continue;
+    if (max != null && next.length >= max) {
+      error = `Не больше ${max}`;
+      break;
+    }
+    if (!allowDuplicates && next.some((x) => x.toLowerCase() === tag.toLowerCase())) continue;
+    const v = validate?.(tag) ?? null;
+    if (v) {
+      error = v;
+      continue;
+    }
+    next = [...next, tag];
+  }
+  return { next, error, changed: next.length !== current.length };
 }
 const boxCss = css`
   display: flex;
@@ -1694,7 +1866,7 @@ const tagCss = css`
   font-size: ${tokens.font.size.sm};
   font-weight: ${tokens.font.weight.medium};
   line-height: 1.3;
-  animation: replica-tag-in ${"160ms"} cubic-bezier(0.2, 0, 0, 1);
+  animation: replica-tag-in ${motion.fast} ${motion.easing};
   @keyframes replica-tag-in {
     from {
       opacity: 0;
@@ -1722,17 +1894,9 @@ const removeCss = css`
   color: inherit;
   cursor: pointer;
   transition: ${transition("background-color", "fast")};
-  &:hover:not(:disabled) {
-    background: rgba(16, 63, 54, 0.12);
-  }
-  &:focus-visible {
-    outline: 2px solid ${tokens.color.pine};
-    outline-offset: 0;
-  }
-  svg {
-    width: 12px;
-    height: 12px;
-  }
+  &:hover:not(:disabled) { background: rgba(16, 63, 54, 0.12); }
+  &:focus-visible { outline: 2px solid ${tokens.color.pine}; outline-offset: 0; }
+  svg { width: 12px; height: 12px; }
 `;
 const inputCss = css`
   flex: 1 0 120px;
@@ -1745,9 +1909,13 @@ const inputCss = css`
   font: inherit;
   font-size: ${tokens.font.size.md};
   @media (max-width: 900px), (pointer: coarse) { min-height: 44px; font-size: 16px; }
-  &::placeholder {
-    color: ${tokens.color.subtle};
-  }
+  &::placeholder { color: ${tokens.color.subtle}; }
+`;
+const tagListCss = css`
+  display: contents;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 `;
 function TagInput({
   value,
@@ -1769,38 +1937,28 @@ function TagInput({
   className
 }) {
   const [tags, setTags] = useControllableState(value, defaultValue, onChange);
+  const tagsRef = useRef(tags);
+  tagsRef.current = tags;
   const [draft, setDraft] = useState("");
   const [localError, setLocalError] = useState(null);
   const [focused, setFocused] = useState(false);
   const rootRef = useRef(null);
   const inputRef = useRef(null);
   const isDisabled = useFieldsetDisabled(rootRef, disabled);
+  const commitTags = (next) => {
+    tagsRef.current = next;
+    setTags(next);
+  };
   const add = (raw) => {
     if (isDisabled) return null;
-    let next = [...tags];
-    let err = null;
-    for (const r of raw) {
-      const tag = r.trim();
-      if (!tag) continue;
-      if (max != null && next.length >= max) {
-        err = `Не больше ${max}`;
-        break;
-      }
-      if (!allowDuplicates && next.some((x) => x.toLowerCase() === tag.toLowerCase())) continue;
-      const v = validate?.(tag) ?? null;
-      if (v) {
-        err = v;
-        continue;
-      }
-      next = [...next, tag];
-    }
-    setLocalError(err);
-    if (next.length !== tags.length) setTags(next);
-    return err;
+    const res = addTagBatch(tagsRef.current, raw, { max, allowDuplicates, validate });
+    setLocalError(res.error);
+    if (res.changed) commitTags(res.next);
+    return res.error;
   };
   const removeAt = (i) => {
     if (isDisabled) return;
-    setTags(tags.filter((_, k2) => k2 !== i));
+    commitTags(tagsRef.current.filter((_, k2) => k2 !== i));
     inputRef.current?.focus();
   };
   const onKeyDown = (e) => {
@@ -1811,11 +1969,10 @@ function TagInput({
         return;
       }
       e.preventDefault();
-      const err = add([draft]);
-      if (!err) setDraft("");
-    } else if (e.key === "Backspace" && draft === "" && tags.length > 0) {
+      if (!add([draft])) setDraft("");
+    } else if (e.key === "Backspace" && draft === "" && tagsRef.current.length > 0) {
       e.preventDefault();
-      setTags(tags.slice(0, -1));
+      commitTags(tagsRef.current.slice(0, -1));
     }
   };
   const onPaste = (e) => {
@@ -1824,18 +1981,17 @@ function TagInput({
     e.preventDefault();
     add(text.split(/[,;\n]/));
   };
-  const shownError = error ?? localError ?? void 0;
-  return /* @__PURE__ */ jsx(FormField, { label, hint, error: shownError, required, hideLabel, id, className, children: ({ labelId: _l, ...field }) => /* @__PURE__ */ jsxs(
+  return /* @__PURE__ */ jsx(FormField, { label, hint, error: error ?? localError ?? void 0, required, hideLabel, id, className, children: ({ labelId: _l, ...field }) => /* @__PURE__ */ jsxs(
     "div",
     {
       ref: rootRef,
       css: [controlCss, boxCss],
       "data-focus-within": focused,
-      "aria-disabled": isDisabled || void 0,
-      "aria-invalid": field["aria-invalid"],
+      "data-disabled": isDisabled || void 0,
+      "data-invalid": field["aria-invalid"] || void 0,
       onClick: () => !isDisabled && inputRef.current?.focus(),
       children: [
-        tags.length > 0 && /* @__PURE__ */ jsx("ul", { "aria-label": "Добавлено", css: { display: "contents", listStyle: "none", margin: 0, padding: 0 }, children: tags.map((tag, i) => /* @__PURE__ */ jsxs("li", { css: tagCss, children: [
+        tags.length > 0 && /* @__PURE__ */ jsx("ul", { "aria-label": "Добавлено", css: tagListCss, children: tags.map((tag, i) => /* @__PURE__ */ jsxs("li", { css: tagCss, children: [
           /* @__PURE__ */ jsx("span", { children: tag }),
           /* @__PURE__ */ jsx(
             "button",
@@ -1844,6 +2000,7 @@ function TagInput({
               css: removeCss,
               "aria-label": removeLabel(tag),
               disabled: isDisabled,
+              onMouseDown: (e) => e.preventDefault(),
               onClick: (e) => {
                 e.stopPropagation();
                 removeAt(i);
@@ -1882,7 +2039,7 @@ function TagInput({
             }
           }
         ),
-        name && tags.map((tag, i) => /* @__PURE__ */ jsx("input", { type: "hidden", name, value: tag }, i))
+        name && tags.map((tag, i) => /* @__PURE__ */ jsx("input", { type: "hidden", name, value: tag, disabled: isDisabled }, i))
       ]
     }
   ) });
@@ -1939,6 +2096,12 @@ const fillCss = css`
     animation: none !important;
   }
 `;
+const indeterminateFillCss = css`
+  ${fillCss};
+  width: 40%;
+  background-color: ${tokens.color.pine};
+  animation: ${indeterminate} 1.2s ease-in-out infinite alternate;
+`;
 const toneColor = {
   pine: tokens.color.pine,
   amber: tokens.color.amber,
@@ -1988,16 +2151,7 @@ function Bar({
         "aria-busy": role === "progressbar" && !determinate ? true : void 0,
         css: trackCss,
         style: { height },
-        children: determinate ? /* @__PURE__ */ jsx("div", { css: fillCss, style: { transform: `scaleX(${pct / 100})`, backgroundColor: toneColor[resolvedTone] } }) : /* @__PURE__ */ jsx(
-          "div",
-          {
-            css: [fillCss, css`
-              width: 40%;
-              background-color: ${tokens.color.pine};
-              animation: ${indeterminate} 1.2s ease-in-out infinite alternate;
-            `]
-          }
-        )
+        children: determinate ? /* @__PURE__ */ jsx("div", { css: fillCss, style: { transform: `scaleX(${pct / 100})`, backgroundColor: toneColor[resolvedTone] } }) : /* @__PURE__ */ jsx("div", { css: indeterminateFillCss })
       }
     )
   ] });
@@ -2033,38 +2187,28 @@ const buttonCss = css`
   font-weight: ${tokens.font.weight.semibold};
   text-align: left;
   cursor: pointer;
-  &:hover:not(:disabled) {
-    color: ${tokens.color.pine};
-  }
-  &:focus-visible {
-    outline: 2px solid ${tokens.color.pine};
-    outline-offset: 2px;
-  }
-  &:disabled {
-    color: ${tokens.color.disabledInk};
-    cursor: not-allowed;
-  }
+  &:hover:not(:disabled) { color: ${tokens.color.pine}; }
+  &:focus-visible { outline: 2px solid ${tokens.color.pine}; outline-offset: 2px; }
+  &:disabled { color: ${tokens.color.disabledInk}; cursor: not-allowed; }
   svg {
     flex: none;
     color: ${tokens.color.muted};
     transition: ${transition("transform", "base")};
   }
-  &[aria-expanded='true'] svg {
-    transform: rotate(180deg);
-  }
+  &[aria-expanded='true'] svg { transform: rotate(180deg); }
 `;
 const panelCss$2 = css`
   display: grid;
   grid-template-rows: 0fr;
   visibility: hidden;
   transition:
-    grid-template-rows ${"240ms"} cubic-bezier(0.2, 0, 0, 1),
-    visibility 0s linear 240ms;
+    grid-template-rows ${motion.base} ${motion.easing},
+    visibility 0s linear ${motion.base};
   &[data-open='true'] {
     grid-template-rows: 1fr;
     visibility: visible;
     transition:
-      grid-template-rows ${"240ms"} cubic-bezier(0.2, 0, 0, 1),
+      grid-template-rows ${motion.base} ${motion.easing},
       visibility 0s linear 0s;
   }
   & > div {
@@ -2091,7 +2235,9 @@ function Disclosure({
   const [isOpen, setOpen] = useControllableState(open, defaultOpen, onOpenChange);
   const uid = useId();
   const panelId = `${uid}-panel`;
+  const rootRef = useRef(null);
   const panelRef = useRef(null);
+  const isDisabled = useFieldsetDisabled(rootRef, disabled);
   useEffect(() => {
     const el = panelRef.current;
     if (!el) return;
@@ -2106,9 +2252,9 @@ function Disclosure({
       type: "button",
       "aria-expanded": isOpen,
       "aria-controls": panelId,
-      disabled,
+      disabled: isDisabled,
       css: buttonCss,
-      onClick: () => setOpen(!isOpen),
+      onClick: () => !isDisabled && setOpen(!isOpen),
       children: [
         /* @__PURE__ */ jsx("span", { children: summary }),
         /* @__PURE__ */ jsx(ChevronDown, {})
@@ -2116,12 +2262,12 @@ function Disclosure({
     }
   );
   const Heading = headingLevel ? `h${headingLevel}` : null;
-  return /* @__PURE__ */ jsxs("div", { css: rootCss, className, "data-variant": variant, children: [
+  return /* @__PURE__ */ jsxs("div", { ref: rootRef, css: rootCss, className, "data-variant": variant, children: [
     Heading ? /* @__PURE__ */ jsx(Heading, { css: { margin: 0, font: "inherit" }, children: button }) : button,
     /* @__PURE__ */ jsx("div", { id: panelId, role: "region", "aria-labelledby": buttonId, "data-open": isOpen, css: panelCss$2, ref: panelRef, children: /* @__PURE__ */ jsx("div", { children: /* @__PURE__ */ jsx("div", { css: [innerCss, variant === "plain" && { padding: "0 0 8px" }], children }) }) })
   ] });
 }
-const listCss = css`
+const listCss$1 = css`
   display: flex;
   gap: 4px;
   overflow-x: auto;
@@ -2156,24 +2302,11 @@ const tabCss = css`
     transform: scaleX(0);
     transition: ${transition("transform", "base")};
   }
-  &:hover:not(:disabled) {
-    color: ${tokens.color.ink};
-  }
-  &[aria-selected='true'] {
-    color: ${tokens.color.pine};
-  }
-  &[aria-selected='true']::after {
-    transform: scaleX(1);
-  }
-  &:focus-visible {
-    outline: 2px solid ${tokens.color.pine};
-    outline-offset: -2px;
-    border-radius: ${tokens.radius.xs};
-  }
-  &:disabled {
-    color: ${tokens.color.disabledInk};
-    cursor: not-allowed;
-  }
+  &:hover:not(:disabled) { color: ${tokens.color.ink}; }
+  &[aria-selected='true'] { color: ${tokens.color.pine}; }
+  &[aria-selected='true']::after { transform: scaleX(1); }
+  &:focus-visible { outline: 2px solid ${tokens.color.pine}; outline-offset: -2px; border-radius: ${tokens.radius.xs}; }
+  &:disabled { color: ${tokens.color.disabledInk}; cursor: not-allowed; }
 `;
 const badgeCss = css`
   padding: 1px 7px;
@@ -2234,7 +2367,7 @@ function Tabs({
     }
   };
   return /* @__PURE__ */ jsxs("div", { className, children: [
-    /* @__PURE__ */ jsx("div", { role: "tablist", "aria-label": ariaLabel, css: listCss, children: items.map((item, i) => {
+    /* @__PURE__ */ jsx("div", { role: "tablist", "aria-label": ariaLabel, css: listCss$1, children: items.map((item, i) => {
       const selected = item.value === current;
       return /* @__PURE__ */ jsxs(
         "button",
@@ -2246,7 +2379,7 @@ function Tabs({
           type: "button",
           role: "tab",
           "aria-selected": selected,
-          "aria-controls": panelId(i),
+          "aria-controls": keepMounted || selected ? panelId(i) : void 0,
           tabIndex: !item.disabled && item.value === tabbableValue ? 0 : -1,
           disabled: item.disabled,
           css: tabCss,
@@ -2267,7 +2400,6 @@ function Tabs({
     })
   ] });
 }
-const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
 const fade = keyframes`from { opacity: 0; }`;
 const rise = keyframes`from { opacity: 0; transform: translateY(12px) scale(0.98); }`;
 const backdropCss = css`
@@ -2298,9 +2430,7 @@ const panelCss = css`
   font-family: ${tokens.font.sans};
   color: ${tokens.color.ink};
   animation: ${rise} ${motion.slow} ${motion.easing};
-  &:focus {
-    outline: none;
-  }
+  &:focus { outline: none; }
 `;
 const headCss = css`
   padding: 20px 56px 0 22px;
@@ -2337,6 +2467,97 @@ const closeCss = css`
   top: 8px;
   right: 8px;
 `;
+const DialogDepthContext = createContext(0);
+const openDialogStack = [];
+let dialogOrderSeq = 0;
+let scrollLockCount = 0;
+let savedBodyOverflow = "";
+let savedBodyPaddingRight = "";
+function pushDialog(id, depth) {
+  openDialogStack.push({ id, depth, order: ++dialogOrderSeq });
+}
+function popDialog(id) {
+  const idx = openDialogStack.findIndex((entry) => entry.id === id);
+  if (idx >= 0) openDialogStack.splice(idx, 1);
+}
+function isTopmostDialog(id) {
+  if (!openDialogStack.length) return false;
+  let top = openDialogStack[0];
+  for (let i = 1; i < openDialogStack.length; i += 1) {
+    const cur = openDialogStack[i];
+    if (cur.depth > top.depth || cur.depth === top.depth && cur.order > top.order) {
+      top = cur;
+    }
+  }
+  return top.id === id;
+}
+function acquireScrollLock() {
+  const { body } = document;
+  if (scrollLockCount === 0) {
+    savedBodyOverflow = body.style.overflow;
+    savedBodyPaddingRight = body.style.paddingRight;
+    const widthBeforeLock = document.documentElement.clientWidth;
+    body.style.overflow = "hidden";
+    const delta = document.documentElement.clientWidth - widthBeforeLock;
+    if (delta > 0) {
+      body.style.paddingRight = `${parseFloat(getComputedStyle(body).paddingRight || "0") + delta}px`;
+    }
+  }
+  scrollLockCount += 1;
+}
+function releaseScrollLock() {
+  if (scrollLockCount <= 0) return;
+  scrollLockCount -= 1;
+  if (scrollLockCount === 0) {
+    const { body } = document;
+    body.style.overflow = savedBodyOverflow;
+    body.style.paddingRight = savedBodyPaddingRight;
+  }
+}
+const FOCUSABLE = 'a[href]:not([tabindex="-1"]), button:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]):not([tabindex="-1"]), input:not([disabled]):not([type="hidden"]):not([tabindex="-1"]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]:not([tabindex="-1"])';
+function isFocusableElement(el, boundary) {
+  if (el.hasAttribute("disabled")) return false;
+  if (el.tabIndex < 0 || el.getAttribute("tabindex") === "-1") return false;
+  if (el.closest("[inert], [hidden]")) return false;
+  if (isDisabledByFieldset(el)) return false;
+  if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+    const cs = window.getComputedStyle(el);
+    if (cs.display === "none" || cs.visibility === "hidden") return false;
+    let cur = el.parentElement;
+    while (cur && cur !== boundary) {
+      const pcs = window.getComputedStyle(cur);
+      if (pcs.display === "none" || pcs.visibility === "hidden") return false;
+      cur = cur.parentElement;
+    }
+  }
+  return true;
+}
+function getFocusableElements(root, boundary = root) {
+  if (!root) return [];
+  return Array.from(root.querySelectorAll(FOCUSABLE)).filter((el) => isFocusableElement(el, boundary));
+}
+function findInitialFocusTarget(panel, initialFocusRef) {
+  const autoFocus = panel?.querySelector("[data-autofocus]") ?? null;
+  const bodyRoot = panel?.querySelector("[data-dialog-body]") ?? null;
+  return initialFocusRef?.current ?? (autoFocus && isFocusableElement(autoFocus, panel) ? autoFocus : null) ?? getFocusableElements(bodyRoot, panel)[0] ?? getFocusableElements(panel, panel)[0] ?? panel;
+}
+function trapDialogTabKey(e, panel) {
+  const nodes = getFocusableElements(panel, panel);
+  if (!nodes.length) {
+    e.preventDefault();
+    panel.focus();
+    return;
+  }
+  const active = document.activeElement;
+  const idx = active ? nodes.indexOf(active) : -1;
+  e.preventDefault();
+  if (idx < 0) {
+    (e.shiftKey ? nodes[nodes.length - 1] : nodes[0]).focus();
+    return;
+  }
+  const nextIdx = e.shiftKey ? (idx - 1 + nodes.length) % nodes.length : (idx + 1) % nodes.length;
+  nodes[nextIdx].focus();
+}
 function Dialog({
   open,
   onClose,
@@ -2348,73 +2569,64 @@ function Dialog({
   closeOnBackdrop = true,
   role = "dialog",
   width = 520,
-  closeLabel = "Закрыть"
+  closeLabel = "Закрыть",
+  portalContainer
 }) {
   const uid = useId();
+  const depth = useContext(DialogDepthContext);
   const titleId = `${uid}-title`;
   const descId = description ? `${uid}-desc` : void 0;
   const panelRef = useRef(null);
+  const backdropDownRef = useRef(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   useEffect(() => {
     if (!open) return;
+    pushDialog(uid, depth);
+    acquireScrollLock();
     const previous = document.activeElement;
     const panel = panelRef.current;
-    const target = initialFocusRef?.current ?? panel?.querySelector("[data-autofocus]") ?? panel?.querySelector("[data-dialog-body]")?.querySelector(FOCUSABLE) ?? panel?.querySelector(FOCUSABLE) ?? panel;
-    target?.focus();
-    const { body } = document;
-    const prevOverflow = body.style.overflow;
-    const prevPadding = body.style.paddingRight;
-    const widthBeforeLock = document.documentElement.clientWidth;
-    body.style.overflow = "hidden";
-    const delta = document.documentElement.clientWidth - widthBeforeLock;
-    if (delta > 0) body.style.paddingRight = `${parseFloat(getComputedStyle(body).paddingRight || "0") + delta}px`;
+    if (isTopmostDialog(uid)) {
+      findInitialFocusTarget(panel, initialFocusRef)?.focus();
+    }
     const onKey = (e) => {
-      if (e.defaultPrevented) return;
+      if (!isTopmostDialog(uid) || e.defaultPrevented) return;
       if (e.key === "Escape") {
+        e.preventDefault();
         e.stopPropagation();
         onCloseRef.current();
         return;
       }
-      if (e.key !== "Tab" || !panel) return;
-      const nodes = Array.from(panel.querySelectorAll(FOCUSABLE));
-      if (!nodes.length) {
-        e.preventDefault();
-        panel.focus();
-        return;
-      }
-      const first = nodes[0];
-      const last = nodes[nodes.length - 1];
-      const active = document.activeElement;
-      if (e.shiftKey && (active === first || active === panel)) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && active === last) {
-        e.preventDefault();
-        first.focus();
-      } else if (!panel.contains(active)) {
-        e.preventDefault();
-        first.focus();
-      }
+      if (e.key === "Tab" && panel) trapDialogTabKey(e, panel);
     };
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
-      body.style.overflow = prevOverflow;
-      body.style.paddingRight = prevPadding;
-      if (previous && typeof previous.focus === "function") previous.focus();
+      backdropDownRef.current = false;
+      popDialog(uid);
+      releaseScrollLock();
+      if (previous && previous.isConnected && typeof previous.focus === "function") previous.focus();
     };
-  }, [open]);
+  }, [open, uid, depth]);
   if (!open || typeof document === "undefined") return null;
   return createPortal(
     /* @__PURE__ */ jsx(
       "div",
       {
         css: backdropCss,
+        style: depth > 0 ? { zIndex: tokens.z.dialog + depth } : void 0,
         onMouseDown: (e) => {
-          if (closeOnBackdrop && e.target === e.currentTarget) onClose();
+          backdropDownRef.current = e.target === e.currentTarget;
         },
-        children: /* @__PURE__ */ jsxs(
+        onClick: (e) => {
+          const startedOnBackdrop = backdropDownRef.current;
+          backdropDownRef.current = false;
+          if (closeOnBackdrop && startedOnBackdrop && e.target === e.currentTarget) {
+            e.stopPropagation();
+            onClose();
+          }
+        },
+        children: /* @__PURE__ */ jsx(DialogDepthContext.Provider, { value: depth + 1, children: /* @__PURE__ */ jsxs(
           "div",
           {
             ref: panelRef,
@@ -2435,10 +2647,10 @@ function Dialog({
               footer && /* @__PURE__ */ jsx("div", { css: footCss, children: footer })
             ]
           }
-        )
+        ) })
       }
     ),
-    document.body
+    portalContainer ?? document.body
   );
 }
 function ConfirmDialog({ confirmLabel, cancelLabel = "Отмена", onConfirm, disabled, ...props }) {
@@ -2454,7 +2666,6 @@ function ConfirmDialog({ confirmLabel, cancelLabel = "Отмена", onConfirm, 
     }
   );
 }
-const ToastContext = createContext(null);
 const slide = keyframes`from { opacity: 0; transform: translateY(8px); }`;
 const regionCss = css`
   position: fixed;
@@ -2463,12 +2674,19 @@ const regionCss = css`
   z-index: ${tokens.z.toast};
   display: flex;
   flex-direction: column;
-  gap: 8px;
   width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+`;
+const listCss = css`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
-  pointer-events: none;
+  &:not(:empty) + &:not(:empty) {
+    margin-top: 8px;
+  }
 `;
 const toastCss = css`
   position: relative;
@@ -2515,12 +2733,8 @@ const iconBtnCss = css`
   background: transparent;
   color: ${tokens.color.muted};
   cursor: pointer;
-  &:hover {
-    background: ${tokens.color.pineSoft};
-  }
-  &:focus-visible {
-    outline: 2px solid ${tokens.color.pine};
-  }
+  &:hover { background: ${tokens.color.pineSoft}; }
+  &:focus-visible { outline: 2px solid ${tokens.color.pine}; }
 `;
 const actionCss = css`
   margin-top: 8px;
@@ -2533,24 +2747,27 @@ const actionCss = css`
   font-size: ${tokens.font.size.xs};
   font-weight: ${tokens.font.weight.semibold};
   cursor: pointer;
-  &:focus-visible {
-    outline: 2px solid ${tokens.color.pine};
-    outline-offset: 2px;
-  }
+  &:focus-visible { outline: 2px solid ${tokens.color.pine}; outline-offset: 2px; }
 `;
 function ToastView({ item, onDismiss }) {
-  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const paused = hovered || focused;
   const remaining = useRef(item.duration);
-  const startedAt = useRef(Date.now());
+  const versionRef = useRef(item.version);
   useEffect(() => {
+    if (versionRef.current !== item.version) {
+      versionRef.current = item.version;
+      remaining.current = item.duration;
+    }
     if (!item.duration || paused) return;
-    startedAt.current = Date.now();
-    const timer = setTimeout(onDismiss, remaining.current);
+    const startedAt = Date.now();
+    const timer = setTimeout(onDismiss, Math.max(0, remaining.current));
     return () => {
       clearTimeout(timer);
-      remaining.current -= Date.now() - startedAt.current;
+      remaining.current = Math.max(0, remaining.current - (Date.now() - startedAt));
     };
-  }, [paused, item.duration, onDismiss]);
+  }, [paused, item.duration, item.version, onDismiss]);
   return /* @__PURE__ */ jsxs(
     "li",
     {
@@ -2558,10 +2775,12 @@ function ToastView({ item, onDismiss }) {
       role: item.tone === "error" ? "alert" : "status",
       "aria-atomic": "true",
       "data-tone": item.tone,
-      onMouseEnter: () => setPaused(true),
-      onMouseLeave: () => setPaused(false),
-      onFocus: () => setPaused(true),
-      onBlur: () => setPaused(false),
+      onMouseEnter: () => setHovered(true),
+      onMouseLeave: () => setHovered(false),
+      onFocus: () => setFocused(true),
+      onBlur: (e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
+      },
       children: [
         /* @__PURE__ */ jsx("span", { "aria-hidden": "true", css: { alignSelf: "stretch", background: stripe[item.tone], margin: "-12px 0" } }),
         /* @__PURE__ */ jsxs("div", { children: [
@@ -2585,31 +2804,55 @@ function ToastView({ item, onDismiss }) {
     }
   );
 }
-function ToastProvider({ children, limit = 4 }) {
+const ToastContext = createContext(null);
+function ToastProvider({ children, limit = 4, portalContainer }) {
   const [items, setItems] = useState([]);
   const counter = useRef(0);
-  const dismiss = useCallback((id) => setItems((list) => list.filter((x) => x.id !== id)), []);
+  const versionCounter = useRef(0);
+  const dismissers = useRef(/* @__PURE__ */ new Map());
+  const dismiss = useCallback((id) => {
+    dismissers.current.delete(id);
+    setItems((list) => list.filter((x) => x.id !== id));
+  }, []);
   const show = useCallback(
     (o) => {
       const id = o.id ?? `toast-${++counter.current}`;
       const tone = o.tone ?? "info";
-      const item = { ...o, id, tone, duration: o.duration ?? (tone === "error" ? 8e3 : 5e3) };
+      const item = {
+        ...o,
+        id,
+        tone,
+        duration: o.duration ?? (tone === "error" ? 8e3 : 5e3),
+        version: ++versionCounter.current
+      };
       setItems((list) => [...list.filter((x) => x.id !== id), item].slice(-limit));
       return id;
     },
     [limit]
+  );
+  useEffect(() => {
+    const activeIds = new Set(items.map((x) => x.id));
+    for (const id of dismissers.current.keys()) {
+      if (!activeIds.has(id)) dismissers.current.delete(id);
+    }
+  }, [items]);
+  useEffect(
+    () => () => {
+      dismissers.current.clear();
+    },
+    []
   );
   const api = useMemo(
     () => ({
       show,
       dismiss,
       success: (title, description) => show({ title, description, tone: "success" }),
+      warning: (title, description) => show({ title, description, tone: "warning" }),
       error: (title, description) => show({ title, description, tone: "error" }),
       info: (title, description) => show({ title, description, tone: "info" })
     }),
     [show, dismiss]
   );
-  const dismissers = useRef(/* @__PURE__ */ new Map());
   const getDismiss = (id) => {
     let fn = dismissers.current.get(id);
     if (!fn) {
@@ -2621,11 +2864,16 @@ function ToastProvider({ children, limit = 4 }) {
     }
     return fn;
   };
+  const politeItems = items.filter((item) => item.tone !== "error");
+  const assertiveItems = items.filter((item) => item.tone === "error");
   return /* @__PURE__ */ jsxs(ToastContext.Provider, { value: api, children: [
     children,
     typeof document !== "undefined" && createPortal(
-      /* @__PURE__ */ jsx("ol", { css: regionCss, "aria-label": "Уведомления", children: items.map((item) => /* @__PURE__ */ jsx(ToastView, { item, onDismiss: getDismiss(item.id) }, item.id)) }),
-      document.body
+      /* @__PURE__ */ jsxs("div", { css: regionCss, role: "region", "aria-label": "Уведомления", children: [
+        /* @__PURE__ */ jsx("ol", { css: listCss, "aria-live": "polite", "aria-relevant": "additions text", children: politeItems.map((item) => /* @__PURE__ */ jsx(ToastView, { item, onDismiss: getDismiss(item.id) }, item.id)) }),
+        /* @__PURE__ */ jsx("ol", { css: listCss, "aria-live": "assertive", "aria-relevant": "additions text", children: assertiveItems.map((item) => /* @__PURE__ */ jsx(ToastView, { item, onDismiss: getDismiss(item.id) }, item.id)) })
+      ] }),
+      portalContainer ?? document.body
     )
   ] });
 }
@@ -2655,6 +2903,28 @@ function matchesAccept(file, accept) {
     return type === rule;
   });
 }
+function buildAutoHint(accept, maxSize) {
+  return [
+    accept ? `Форматы: ${accept.split(",").map((s) => s.trim()).join(", ")}` : null,
+    maxSize ? `до ${formatBytes(maxSize)}` : null
+  ].filter(Boolean).join(", ");
+}
+function partitionDroppedFiles(list, options) {
+  const accepted = [];
+  const rejected = [];
+  Array.from(list).forEach((file, i) => {
+    if (!options.multiple && i > 0) {
+      rejected.push({ file, reason: "count", message: "Можно загрузить только один файл" });
+    } else if (!matchesAccept(file, options.accept)) {
+      rejected.push({ file, reason: "type", message: `Формат файла «${file.name}» не поддерживается` });
+    } else if (options.maxSize != null && file.size > options.maxSize) {
+      rejected.push({ file, reason: "size", message: `Файл «${file.name}» больше ${formatBytes(options.maxSize)}` });
+    } else {
+      accepted.push(file);
+    }
+  });
+  return { accepted, rejected };
+}
 const zoneCss = css`
   position: relative;
   display: grid;
@@ -2669,16 +2939,9 @@ const zoneCss = css`
   cursor: pointer;
   transition: ${transition(["border-color", "background-color"], "fast")};
 
-  &:hover:not([data-disabled='true']) {
-    border-color: ${tokens.color.pine};
-  }
-  &[data-dragging='true'] {
-    border-color: ${tokens.color.pine};
-    background: ${tokens.color.pineSoft};
-  }
-  &[data-invalid='true'] {
-    border-color: ${tokens.color.coral};
-  }
+  &:hover:not([data-disabled='true']) { border-color: ${tokens.color.pine}; }
+  &[data-dragging='true'] { border-color: ${tokens.color.pine}; background: ${tokens.color.pineSoft}; }
+  &[data-invalid='true'] { border-color: ${tokens.color.coral}; }
   &[data-disabled='true'] {
     background: ${tokens.color.disabledBg};
     border-color: ${tokens.color.line};
@@ -2696,6 +2959,14 @@ const smallCss = css`
   margin: 0;
   color: ${tokens.color.muted};
   font-size: ${tokens.font.size.xs};
+`;
+const errorTextCss = css`
+  ${smallCss};
+  color: ${tokens.color.coral};
+  font-weight: ${tokens.font.weight.medium};
+`;
+const mobileBtnCss = css`
+  @media (max-width: 900px), (pointer: coarse) { min-height: 44px; }
 `;
 function FileDropzone({
   accept,
@@ -2723,25 +2994,12 @@ function FileDropzone({
   const depth = useRef(0);
   const busy = typeof progress === "number";
   const inactive = useFieldsetDisabled(rootRef, disabled) || busy;
-  const autoHint = [
-    accept ? `Форматы: ${accept.split(",").map((s) => s.trim()).join(", ")}` : null,
-    maxSize ? `до ${formatBytes(maxSize)}` : null
-  ].filter(Boolean).join(", ");
-  const hintText = hint ?? (autoHint || null);
+  const hintText = hint ?? (buildAutoHint(accept, maxSize) || null);
   const hintId = hintText ? `${baseId}-hint` : void 0;
   const errorId = error ? `${baseId}-error` : void 0;
   const handle = (list) => {
     if (!list || inactive) return;
-    const files = Array.from(list);
-    const accepted = [];
-    const rejected = [];
-    files.forEach((file, i) => {
-      if (!multiple && i > 0) rejected.push({ file, reason: "count", message: "Можно загрузить только один файл" });
-      else if (!matchesAccept(file, accept)) rejected.push({ file, reason: "type", message: `Формат файла «${file.name}» не поддерживается` });
-      else if (maxSize != null && file.size > maxSize)
-        rejected.push({ file, reason: "size", message: `Файл «${file.name}» больше ${formatBytes(maxSize)}` });
-      else accepted.push(file);
-    });
+    const { accepted, rejected } = partitionDroppedFiles(list, { accept, maxSize, multiple });
     if (accepted.length) onFiles(accepted);
     if (rejected.length) onReject?.(rejected);
   };
@@ -2787,18 +3045,7 @@ function FileDropzone({
           /* @__PURE__ */ jsx("span", { "aria-hidden": "true", css: { color: tokens.color.pine, display: "inline-flex" }, children: /* @__PURE__ */ jsx(UploadIcon, { width: 22, height: 22 }) }),
           /* @__PURE__ */ jsx("p", { id: `${baseId}-label`, css: titleCss, children: dragging ? dropLabel : label }),
           hintText && /* @__PURE__ */ jsx("p", { id: hintId, css: smallCss, children: hintText }),
-          /* @__PURE__ */ jsx(
-            Button,
-            {
-              variant: "secondary",
-              size: "sm",
-              css: { "@media (max-width: 900px), (pointer: coarse)": { minHeight: 44 } },
-              disabled: inactive,
-              "aria-describedby": joinIds(errorId, hintId),
-              onClick: () => inputRef.current?.click(),
-              children: buttonLabel
-            }
-          ),
+          /* @__PURE__ */ jsx(Button, { variant: "secondary", size: "sm", css: mobileBtnCss, disabled: inactive, "aria-describedby": joinIds(errorId, hintId), onClick: () => inputRef.current?.click(), children: buttonLabel }),
           status && /* @__PURE__ */ jsx("p", { css: smallCss, "aria-live": "polite", children: status }),
           /* @__PURE__ */ jsx(
             "input",
@@ -2822,7 +3069,7 @@ function FileDropzone({
       }
     ),
     busy && /* @__PURE__ */ jsx(ProgressBar, { value: progress, label: progressLabel }),
-    error && /* @__PURE__ */ jsx("p", { id: errorId, role: "alert", css: [smallCss, { color: tokens.color.coral, fontWeight: tokens.font.weight.medium }], children: error })
+    error && /* @__PURE__ */ jsx("p", { id: errorId, role: "alert", css: errorTextCss, children: error })
   ] });
 }
 const FALLBACK_ZONES = [
@@ -2894,14 +3141,14 @@ function getLocalTimeZone() {
 export {
   ActionPill,
   Button,
-  h as ButtonBase,
+  f as ButtonBase,
   Checkbox,
   Combobox,
   ConfirmDialog,
   DatePicker,
   Dialog,
   Disclosure,
-  k as EmptyState,
+  g as EmptyState,
   E as ErrorState,
   FileDropzone,
   FormField,
@@ -2914,21 +3161,23 @@ export {
   SearchField,
   Select,
   S as Skeleton,
-  l as Spinner,
+  h as Spinner,
   Switch,
   Tabs,
   TagInput,
   TextArea,
   TextField,
   ToastProvider,
+  k as createMfeThemePalette,
   defaultComboboxFilter,
-  n as focusRing,
+  l as focusRing,
   formatBytes,
   formatRuDate,
   formatUtcOffset,
   getLocalTimeZone,
   getTimeZoneOptions,
   matchesAccept,
+  n as mfePalette,
   motion,
   parseIsoDate,
   reducedMotionCss,

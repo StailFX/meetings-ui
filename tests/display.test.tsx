@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   Button,
@@ -103,8 +103,8 @@ describe('Disclosure', () => {
     expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
   });
 
-  it('controlled, defaultOpen, disabled, headingLevel', async () => {
-    const { rerender } = render(
+  it('controlled, defaultOpen, disabled, headingLevel и fieldset disabled', async () => {
+    const { rerender, unmount } = render(
       <Disclosure summary="S" open={false} headingLevel={3}>
         x
       </Disclosure>,
@@ -113,11 +113,25 @@ describe('Disclosure', () => {
     await userEvent.click(screen.getByRole('button'));
     expect(screen.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
     rerender(
-      <Disclosure summary="S" defaultOpen disabled>
+      <Disclosure summary="S" open headingLevel={3}>
         x
       </Disclosure>,
     );
-    expect(screen.getByRole('button')).toBeDisabled();
+    expect(screen.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+    unmount();
+
+    render(
+      <fieldset disabled>
+        <Disclosure summary="S2" defaultOpen>
+          x
+        </Disclosure>
+      </fieldset>,
+    );
+    const btn = screen.getByRole('button', { name: 'S2' });
+    expect(btn).toBeDisabled();
+    expect(btn).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(btn);
+    expect(btn).toHaveAttribute('aria-expanded', 'true');
   });
 });
 
@@ -137,6 +151,8 @@ describe('Tabs', () => {
     const b = screen.getByRole('tab', { name: /Поручения/ });
     const d = screen.getByRole('tab', { name: 'Вопросы' });
     expect(a).toHaveAttribute('aria-selected', 'true');
+    expect(a).toHaveAttribute('aria-controls');
+    expect(b).not.toHaveAttribute('aria-controls');
     expect(a).toHaveAttribute('tabindex', '0');
     expect(b).toHaveAttribute('tabindex', '-1');
     expect(screen.getByRole('tabpanel', { name: 'Протокол' })).toHaveTextContent('Панель A');
@@ -275,6 +291,135 @@ describe('Dialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('focus trap пропускает inert, hidden, display:none, visibility:hidden и fieldset[disabled]', async () => {
+    render(
+      <Dialog open title="Фильтрация фокуса" onClose={() => undefined}>
+        <div {...({ inert: '' } as Record<string, string>)}>
+          <button type="button">Первый в inert</button>
+        </div>
+        <button type="button">Первый</button>
+        <div {...({ inert: '' } as Record<string, string>)}>
+          <button type="button">В inert</button>
+        </div>
+        <button type="button" hidden>
+          Скрыт hidden
+        </button>
+        <div style={{ display: 'none' }}>
+          <button type="button">В display none</button>
+        </div>
+        <button type="button" style={{ visibility: 'hidden' }}>
+          Скрыт visibility
+        </button>
+        <fieldset disabled>
+          <button type="button">В disabled fieldset</button>
+        </fieldset>
+        <button type="button">Последний</button>
+      </Dialog>,
+    );
+    expect(screen.getByRole('button', { name: 'Первый' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Последний' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Закрыть' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Первый' })).toHaveFocus();
+  });
+
+  it('вложенные диалоги: Escape закрывает только верхний и сохраняет блокировку прокрутки body', async () => {
+    function Nested() {
+      const [outer, setOuter] = useState(true);
+      const [inner, setInner] = useState(true);
+      return (
+        <Dialog open={outer} onClose={() => setOuter(false)} title="Внешний">
+          <button type="button" onClick={() => setInner(true)}>
+            Внутренняя кнопка
+          </button>
+          <Dialog open={inner} onClose={() => setInner(false)} title="Внутренний">
+            <button type="button">ОК</button>
+          </Dialog>
+        </Dialog>
+      );
+    }
+    render(<Nested />);
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(screen.getByRole('dialog', { name: 'Внешний' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Внутренний' })).toBeInTheDocument();
+
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Внутренний' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Внешний' })).toBeInTheDocument();
+    expect(document.body.style.overflow).toBe('hidden');
+
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Внешний' })).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('не закрывается при выделении текста с выходом на подложку, закрывается прямым кликом и поддерживает portalContainer', async () => {
+    const portal = document.createElement('div');
+    document.body.appendChild(portal);
+    const onClose = jest.fn();
+    try {
+      render(
+        <Dialog open onClose={onClose} title="Подложка" portalContainer={portal}>
+          <p>Текст</p>
+        </Dialog>,
+      );
+      const dialog = within(portal).getByRole('dialog', { name: 'Подложка' });
+      const backdrop = dialog.parentElement!;
+
+      // Перетаскивание из панели на подложку не должно закрывать диалог
+      fireEvent.mouseDown(dialog);
+      fireEvent.mouseUp(backdrop);
+      fireEvent.click(backdrop);
+      expect(onClose).not.toHaveBeenCalled();
+
+      // Прямой клик по подложке закрывает диалог
+      fireEvent.mouseDown(backdrop);
+      fireEvent.mouseUp(backdrop);
+      fireEvent.click(backdrop);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    } finally {
+      portal.remove();
+    }
+  });
+
+  it('фокус-трап пропускает элементы с tabIndex=-1, включая неактивные вкладки Tabs', async () => {
+    render(
+      <Dialog open title="С вкладками" onClose={() => undefined}>
+        <Tabs
+          aria-label="Разделы диалога"
+          items={[
+            { value: 'a', label: 'Первая', content: <button type="button">Внутри</button> },
+            { value: 'b', label: 'Вторая', content: <span>Панель 2</span> },
+          ]}
+        />
+        <button type="button" tabIndex={-1}>
+          Программный фокус
+        </button>
+      </Dialog>,
+    );
+    const closeBtn = screen.getByRole('button', { name: 'Закрыть' });
+    const firstTab = screen.getByRole('tab', { name: 'Первая' });
+    const secondTab = screen.getByRole('tab', { name: 'Вторая' });
+    const insideBtn = screen.getByRole('button', { name: 'Внутри' });
+    const negBtn = screen.getByRole('button', { name: 'Программный фокус' });
+
+    expect(secondTab).toHaveAttribute('tabindex', '-1');
+    const tabPanel = screen.getByRole('tabpanel');
+    closeBtn.focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(firstTab).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(tabPanel).toHaveFocus();
+    expect(secondTab).not.toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(insideBtn).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(closeBtn).toHaveFocus();
+    expect(negBtn).not.toHaveFocus();
+  });
 });
 
 describe('Toast', () => {
@@ -287,6 +432,15 @@ describe('Toast', () => {
         </button>
         <button type="button" onClick={() => toast.error('Ошибка')}>
           err
+        </button>
+        <button type="button" onClick={() => toast.warning('Внимание', 'Проверьте дату')}>
+          warn
+        </button>
+        <button type="button" onClick={() => toast.show({ id: 'shared', title: 'Обновление 1', duration: 1000 })}>
+          same1
+        </button>
+        <button type="button" onClick={() => toast.show({ id: 'shared', title: 'Обновление 2', duration: 1000 })}>
+          same2
         </button>
         <button type="button" onClick={() => toast.show({ title: 'Пауза', duration: 1000 })}>
           short
@@ -335,6 +489,100 @@ describe('Toast', () => {
     const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(() => render(<Trigger />)).toThrow(/ToastProvider/);
     spy.mockRestore();
+  });
+
+  it('warning() показывает предупреждение, а повторный show с тем же id сбрасывает таймер', () => {
+    jest.useFakeTimers();
+    const portal = document.createElement('div');
+    document.body.appendChild(portal);
+    try {
+      render(
+        <ToastProvider portalContainer={portal}>
+          <Trigger />
+        </ToastProvider>,
+      );
+      act(() => {
+        screen.getByRole('button', { name: 'warn' }).click();
+      });
+      const warn = within(portal).getByRole('status');
+      expect(warn).toHaveAttribute('data-tone', 'warning');
+      expect(warn).toHaveTextContent('ВниманиеПроверьте дату');
+
+      act(() => {
+        screen.getByRole('button', { name: 'same1' }).click();
+      });
+      act(() => {
+        jest.advanceTimersByTime(700);
+      });
+      act(() => {
+        screen.getByRole('button', { name: 'same2' }).click();
+      });
+      act(() => {
+        jest.advanceTimersByTime(600);
+      });
+      // После обновления прошло 600 мс из новых 1000 мс — уведомление ещё видно
+      expect(within(portal).getByText('Обновление 2')).toBeInTheDocument();
+      act(() => {
+        jest.advanceTimersByTime(500);
+      });
+      expect(within(portal).queryByText('Обновление 2')).toBeNull();
+    } finally {
+      portal.remove();
+      jest.useRealTimers();
+    }
+  });
+
+  it('пауза по hover и focus отслеживается раздельно и не сбрасывается при переходе фокуса внутри тоста', () => {
+    jest.useFakeTimers();
+    try {
+      function ActionToast() {
+        const toast = useToast();
+        return (
+          <button
+            type="button"
+            onClick={() => toast.show({ title: 'С действием', duration: 1000, action: { label: 'Отменить', onClick: () => undefined } })}
+          >
+            action
+          </button>
+        );
+      }
+      render(
+        <ToastProvider>
+          <ActionToast />
+        </ToastProvider>,
+      );
+      act(() => {
+        screen.getByRole('button', { name: 'action' }).click();
+      });
+      const item = screen.getByRole('status');
+      const actionBtn = within(item).getByRole('button', { name: 'Отменить' });
+      const closeBtn = within(item).getByRole('button', { name: 'Закрыть уведомление' });
+
+      fireEvent.mouseEnter(item);
+      fireEvent.focus(actionBtn);
+      fireEvent.mouseLeave(item);
+      // Фокус ещё внутри тоста — таймер остаётся на паузе
+      act(() => {
+        jest.advanceTimersByTime(1500);
+      });
+      expect(screen.getByRole('status')).toBeInTheDocument();
+
+      // Переход фокуса между кнопками внутри тоста не снимает паузу
+      fireEvent.blur(actionBtn, { relatedTarget: closeBtn });
+      act(() => {
+        jest.advanceTimersByTime(1500);
+      });
+      expect(screen.getByRole('status')).toBeInTheDocument();
+
+      // Уход фокуса наружу возобновляет таймер
+      fireEvent.blur(closeBtn, { relatedTarget: document.body });
+      act(() => {
+        jest.advanceTimersByTime(1100);
+      });
+      expect(screen.queryByRole('status')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 

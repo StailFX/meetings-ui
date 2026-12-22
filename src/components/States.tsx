@@ -1,44 +1,6 @@
-import { css } from '@emotion/react';
 import { type ReactNode } from 'react';
-import { tokens as t } from '../tokens';
 import { Button } from './Button';
-
-const stateCss = css`
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding: 32px 20px;
-  border: 1px dashed ${t.color.lineStrong};
-  border-radius: ${t.radius.lg};
-  background: ${t.color.surfaceSoft};
-  font-family: ${t.font.sans};
-  text-align: center;
-  h3 {
-    margin: 0;
-    color: ${t.color.heading};
-    font-size: ${t.font.size.base};
-    font-weight: ${t.font.weight.semibold};
-  }
-  p {
-    max-width: 46ch;
-    margin: 0;
-    color: ${t.color.muted};
-    font-size: ${t.font.size.md};
-    line-height: 1.5;
-  }
-`;
-const iconCss = css`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  margin-bottom: 4px;
-  border-radius: 50%;
-  background: ${t.color.pineSoft};
-  color: ${t.color.pine};
-  font-size: 20px;
-`;
+import { actionsCss, detailsCss, errorIconCss, errorStateCss, iconCss, stateCss } from './states.styles';
 
 export interface EmptyStateProps {
   title: ReactNode;
@@ -94,20 +56,13 @@ export function ErrorState({
   className,
 }: ErrorStateProps) {
   return (
-    <section
-      role="alert"
-      css={[stateCss, { borderColor: 'rgba(201, 74, 61, 0.35)', background: t.color.coralSoft }]}
-      className={className}
-      style={{ minHeight, alignContent: 'center' }}
-    >
-      <span aria-hidden="true" css={[iconCss, { background: '#f6d9d5', color: t.color.coral }]}>
-        !
-      </span>
+    <section role="alert" css={errorStateCss} className={className} style={{ minHeight, alignContent: 'center' }}>
+      <span aria-hidden="true" css={errorIconCss}>!</span>
       <h3>{title}</h3>
       {description && <p>{description}</p>}
-      {details && <p css={{ fontSize: t.font.size.xs, fontFamily: 'ui-monospace, Menlo, monospace' }}>{details}</p>}
+      {details && <p css={detailsCss}>{details}</p>}
       {(onRetry || secondaryAction) && (
-        <div css={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 8 }}>
+        <div css={actionsCss}>
           {onRetry && (
             <Button variant="secondary" size="sm" loading={retrying} onClick={onRetry}>
               {retryLabel}
