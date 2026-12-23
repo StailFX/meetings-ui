@@ -1,8 +1,10 @@
 import { type KeyboardEvent, type RefObject } from 'react';
-import { ChevronLeft, ChevronRight } from '../../icons';
-import { compareYmd, formatRuDate, RU_MONTHS, RU_WEEKDAYS, RU_WEEKDAYS_SHORT, toIsoDate, type YMD } from '../../date';
+import { RU_WEEKDAYS, RU_WEEKDAYS_SHORT, type YMD } from '../../date';
+import { CalendarDayCell } from './CalendarDayCell';
+import { CalendarHeader } from './CalendarHeader';
+import { gridCss } from './calendarGrid.styles';
 import { buildCalendarRows } from './calendarModel';
-import { dayCss, dialogCss, footCss, gridCss, headCss, navBtnCss, textBtnCss } from './datePicker.styles';
+import { dialogCss, footCss, textBtnCss } from './datePicker.styles';
 
 export interface CalendarGridProps {
   dialogRef: RefObject<HTMLDivElement>;
@@ -30,28 +32,9 @@ export interface CalendarGridProps {
 }
 
 export function CalendarGrid({
-  dialogRef,
-  gridRef,
-  dialogId,
-  headingId,
-  placement,
-  focused,
-  selected,
-  today,
-  prevDisabled,
-  nextDisabled,
-  todayDisabled,
-  todayLabel,
-  clearLabel,
-  clearable,
-  isDisabled,
-  onPrevMonth,
-  onNextMonth,
-  onSelectDate,
-  onSelectToday,
-  onClear,
-  onGridKey,
-  onDialogKey,
+  dialogRef, gridRef, dialogId, headingId, placement, focused, selected, today,
+  prevDisabled, nextDisabled, todayDisabled, todayLabel, clearLabel, clearable,
+  isDisabled, onPrevMonth, onNextMonth, onSelectDate, onSelectToday, onClear, onGridKey, onDialogKey,
 }: CalendarGridProps) {
   const rows = buildCalendarRows(focused);
   return (
@@ -65,17 +48,11 @@ export function CalendarGrid({
       css={dialogCss}
       onKeyDown={onDialogKey}
     >
-      <div css={headCss}>
-        <button type="button" css={navBtnCss} aria-label="Предыдущий месяц" disabled={prevDisabled} onClick={onPrevMonth}>
-          <ChevronLeft />
-        </button>
-        <h2 id={headingId} aria-live="polite">
-          {RU_MONTHS[focused.m]} {focused.y}
-        </h2>
-        <button type="button" css={navBtnCss} aria-label="Следующий месяц" disabled={nextDisabled} onClick={onNextMonth}>
-          <ChevronRight />
-        </button>
-      </div>
+      <CalendarHeader
+        headingId={headingId} focused={focused}
+        prevDisabled={prevDisabled} nextDisabled={nextDisabled}
+        onPrevMonth={onPrevMonth} onNextMonth={onNextMonth}
+      />
       <table ref={gridRef} role="grid" aria-labelledby={headingId} css={gridCss} onKeyDown={onGridKey}>
         <thead>
           <tr>
@@ -89,30 +66,12 @@ export function CalendarGrid({
         <tbody>
           {rows.map((row, r) => (
             <tr key={r}>
-              {row.map((c, i) => {
-                if (!c) return <td key={i} role="gridcell" />;
-                const isSel = selected != null && compareYmd(c, selected) === 0;
-                const isFocus = compareYmd(c, focused) === 0;
-                const isToday = compareYmd(c, today) === 0;
-                const dis = isDisabled(c);
-                return (
-                  <td
-                    key={i}
-                    role="gridcell"
-                    css={dayCss}
-                    data-date={toIsoDate(c)}
-                    data-weekend={i >= 5}
-                    tabIndex={isFocus ? 0 : -1}
-                    aria-selected={isSel}
-                    aria-disabled={dis || undefined}
-                    aria-current={isToday ? 'date' : undefined}
-                    aria-label={`${formatRuDate(c)}, ${RU_WEEKDAYS[i]}`}
-                    onClick={() => !dis && onSelectDate(c)}
-                  >
-                    <span aria-hidden="true">{c.d}</span>
-                  </td>
-                );
-              })}
+              {row.map((c, i) => (
+                <CalendarDayCell
+                  key={i} date={c} weekdayIndex={i} focused={focused} selected={selected}
+                  today={today} isDisabled={isDisabled} onSelectDate={onSelectDate}
+                />
+              ))}
             </tr>
           ))}
         </tbody>

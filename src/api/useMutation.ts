@@ -1,31 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRequestId } from '../runtime/brojsLoader';
-import { ApiError, toApiError } from './errors';
+import type { ApiError } from './apiError';
+import { toApiError } from './errorParsing';
+import type { MutationContext, UseMutationOptions, UseMutationResult } from './hookTypes';
 import { stableKey } from './stableKey';
 
-export interface MutationContext {
-  /** Стабилен для одной правки: тот же input после сбоя → тот же requestId. */
-  requestId: string;
-  signal: AbortSignal;
-}
-
-export interface UseMutationOptions<I, O> {
-  /** Применить оптимистичное изменение; вернуть функцию отката. */
-  optimistic?: (input: I) => (() => void) | void;
-  /** 409: перечитать данные. */
-  onConflict?: (error: ApiError) => void;
-  onSuccess?: (output: O, input: I) => void;
-  onError?: (error: ApiError, input: I) => void;
-}
-
-export interface UseMutationResult<I, O> {
-  run: (input: I) => Promise<O | undefined>;
-  pending: boolean;
-  error?: ApiError;
-  /** 422 → тексты по полям. */
-  fieldErrors?: Record<string, string>;
-  reset: () => void;
-}
+export type { MutationContext, UseMutationOptions, UseMutationResult } from './hookTypes';
 
 export function newRequestId(): string {
   return createRequestId();

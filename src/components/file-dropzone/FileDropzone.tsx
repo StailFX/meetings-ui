@@ -1,17 +1,13 @@
-import { useId, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { tokens as t } from '../../tokens';
 import { UploadIcon } from '../../icons';
 import { visuallyHidden } from '../../styles';
-import { joinIds, useFieldsetDisabled } from '../../utils';
+import { joinIds } from '../../utils';
 import { Button } from '../Button';
 import { ProgressBar } from '../Progress';
-import {
-  buildAutoHint,
-  partitionDroppedFiles,
-  type FileRejection,
-  type FileRejectionReason,
-} from './dropzoneHelpers';
+import { buildAutoHint, type FileRejection, type FileRejectionReason } from './dropzoneHelpers';
 import { errorTextCss, mobileBtnCss, smallCss, titleCss, zoneCss } from './fileDropzone.styles';
+import { useDropzoneState } from './useDropzoneState';
 
 export { formatBytes, matchesAccept } from './dropzoneHelpers';
 export type { FileRejection, FileRejectionReason };
@@ -51,74 +47,36 @@ export function FileDropzone({
 }: FileDropzoneProps) {
   const auto = useId();
   const baseId = id ?? `rdz-${auto}`;
-  const rootRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [dragging, setDragging] = useState(false);
-  const depth = useRef(0);
-  const busy = typeof progress === 'number';
-  const inactive = useFieldsetDisabled(rootRef, disabled) || busy;
-
+  const s = useDropzoneState({ accept, maxSize, multiple, disabled, progress, onFiles, onReject });
   const hintText = hint ?? (buildAutoHint(accept, maxSize) || null);
   const hintId = hintText ? `${baseId}-hint` : undefined;
   const errorId = error ? `${baseId}-error` : undefined;
 
-  const handle = (list: FileList | File[] | null) => {
-    if (!list || inactive) return;
-    const { accepted, rejected } = partitionDroppedFiles(list, { accept, maxSize, multiple });
-    if (accepted.length) onFiles(accepted);
-    if (rejected.length) onReject?.(rejected);
-  };
-
-  const onDragEnter = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    if (inactive) return;
-    depth.current += 1;
-    setDragging(true);
-  };
-  const onDragLeave = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    depth.current = Math.max(0, depth.current - 1);
-    if (depth.current === 0) setDragging(false);
-  };
-  const onDragOver = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = inactive ? 'none' : 'copy';
-  };
-  const onDrop = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    depth.current = 0;
-    setDragging(false);
-    handle(e.dataTransfer?.files ?? null);
-  };
-
   return (
-    <div ref={rootRef} className={className} css={{ display: 'grid', gap: 6 }}>
+    <div ref={s.rootRef} className={className} css={{ display: 'grid', gap: 6 }}>
       <div
         css={zoneCss}
-        data-dragging={dragging || undefined}
-        data-disabled={inactive || undefined}
+        data-dragging={s.dragging || undefined}
+        data-disabled={s.inactive || undefined}
         data-invalid={error ? true : undefined}
-        aria-busy={busy || undefined}
-        onClick={(e) => {
-          if (inactive || (e.target as HTMLElement).closest('button')) return;
-          inputRef.current?.click();
-        }}
-        onDragEnter={onDragEnter}
-        onDragLeave={onDragLeave}
-        onDragOver={onDragOver}
-        onDrop={onDrop}
+        aria-busy={s.busy || undefined}
+        onClick={s.onZoneClick}
+        onDragEnter={s.onDragEnter}
+        onDragLeave={s.onDragLeave}
+        onDragOver={s.onDragOver}
+        onDrop={s.onDrop}
       >
         <span aria-hidden="true" css={{ color: t.color.pine, display: 'inline-flex' }}>
           <UploadIcon width={22} height={22} />
         </span>
-        <p id={`${baseId}-label`} css={titleCss}>{dragging ? dropLabel : label}</p>
+        <p id={`${baseId}-label`} css={titleCss}>{s.dragging ? dropLabel : label}</p>
         {hintText && <p id={hintId} css={smallCss}>{hintText}</p>}
-        <Button variant="secondary" size="sm" css={mobileBtnCss} disabled={inactive} aria-describedby={joinIds(errorId, hintId)} onClick={() => inputRef.current?.click()}>
+        <Button variant="secondary" size="sm" css={mobileBtnCss} disabled={s.inactive} aria-describedby={joinIds(errorId, hintId)} onClick={s.openPicker}>
           {buttonLabel}
         </Button>
         {status && <p css={smallCss} aria-live="polite">{status}</p>}
         <input
-          ref={inputRef}
+          ref={s.inputRef}
           id={baseId}
           type="file"
           css={visuallyHidden}
@@ -126,14 +84,11 @@ export function FileDropzone({
           aria-hidden="true"
           accept={accept}
           multiple={multiple}
-          disabled={inactive}
-          onChange={(e) => {
-            handle(e.target.files);
-            e.target.value = '';
-          }}
+          disabled={s.inactive}
+          onChange={s.onInputChange}
         />
       </div>
-      {busy && <ProgressBar value={progress as number} label={progressLabel} />}
+      {s.busy && <ProgressBar value={progress as number} label={progressLabel} />}
       {error && <p id={errorId} role="alert" css={errorTextCss}>{error}</p>}
     </div>
   );

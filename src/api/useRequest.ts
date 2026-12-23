@@ -1,29 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError, toApiError } from './errors';
+import type { ApiError } from './apiError';
+import { toApiError } from './errorParsing';
+import type { RequestStatus, UseRequestOptions, UseRequestResult } from './hookTypes';
 import { stableKey } from './stableKey';
+import { useRefetchTriggers } from './useRefetchTriggers';
 
-export type RequestStatus = 'idle' | 'loading' | 'ready' | 'error';
-
-export interface UseRequestOptions {
-  /** false — не запрашивать (status: idle). */
-  enabled?: boolean;
-  /** Перечитать при фокусе окна / возврате на вкладку. */
-  refetchOn?: Array<'focus' | 'visible'>;
-  /** Подписка на внешние события (например, шина ремоутов); возвращает отписку. При смене ссылки функции переподписывается (передавайте стабильный useCallback). */
-  subscribe?: (reload: () => void) => () => void;
-}
-
-export interface UseRequestResult<T> {
-  data?: T;
-  error?: ApiError;
-  status: RequestStatus;
-  /** Идёт фоновое обновление при уже показанных данных. */
-  refreshing: boolean;
-  /** Повторить после ошибки (показывает загрузку). */
-  retry: () => void;
-  /** Перечитать в фоне, сохранив текущие данные. */
-  reload: () => void;
-}
+export type { RequestStatus, UseRequestOptions, UseRequestResult } from './hookTypes';
 
 /**
  * Чтение данных: отменяет прошлый запрос при смене key и размонтировании,
@@ -100,26 +82,7 @@ export function useRequest<T>(
     if (enabled) run('load');
   }, [enabled, run]);
 
-  const focus = refetchOn?.includes('focus');
-  const visible = refetchOn?.includes('visible');
-  useEffect(() => {
-    if (!enabled || (!focus && !visible)) return;
-    const onFocus = () => reload();
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') reload();
-    };
-    if (focus) window.addEventListener('focus', onFocus);
-    if (visible) document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      window.removeEventListener('focus', onFocus);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [enabled, focus, visible, reload]);
-
-  useEffect(() => {
-    if (!enabled || !subscribe) return;
-    return subscribe(reload);
-  }, [enabled, subscribe, reload]);
+  useRefetchTriggers(enabled, refetchOn, subscribe, reload);
 
   return { ...state, retry, reload };
 }
