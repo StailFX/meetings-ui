@@ -7,12 +7,10 @@ export {
 } from './hosts';
 export type { HostLocationLike, BrojsVirtualModule } from './hosts';
 
-export {
-  DEFAULT_TRUSTED_API_ORIGINS,
-  resolveSafeApiBaseUrl,
-  resolveSafeNavigationHref,
-} from './urls';
-export type { SafeApiBaseUrlOptions, SafeNavigationHrefOptions } from './urls';
+export { DEFAULT_TRUSTED_API_ORIGINS, resolveSafeApiBaseUrl } from './apiUrl';
+export type { SafeApiBaseUrlOptions } from './apiUrl';
+export { resolveSafeNavigationHref } from './navigationHref';
+export type { SafeNavigationHrefOptions } from './navigationHref';
 
 export {
   parseBooleanFeatureValue,
@@ -23,3 +21,13 @@ export type { BrojsFeatureEntry, FeatureBag } from './features';
 
 export { loadBrojsVirtualModule, createRequestId } from './brojsLoader';
 export type { BrojsSystemLoader, LoadBrojsVirtualModuleOptions } from './brojsLoader';
+
+export {
+  SESSION_TOKEN_KEY,
+  SYNC_CHANNEL_NAME,
+  TRUSTED_API_ORIGIN,
+  normalizeSyncApiBase,
+  createSyncScope,
+  isMatchingSyncScope,
+} from './sync';
+export type { SyncMode } from './sync';

@@ -12,22 +12,16 @@ export {
   PROVIDER_MESSAGES,
 } from './errors';
 export type { ApiErrorKind, ApiErrorInit } from './errors';
-export { createApiClient } from './client';
-export type { ApiClient, ApiClientOptions, RequestInitOptions } from './client';
-export { useRequest, useMutation, newRequestId, stableKey } from './hooks';
-export type {
-  RequestStatus,
-  UseRequestOptions,
-  UseRequestResult,
-  MutationContext,
-  UseMutationOptions,
-  UseMutationResult,
-} from './hooks';
-export { ErrorBoundary, RequestState, InlineError, FieldError, getFieldError } from './components';
-export type {
-  ErrorBoundaryProps,
-  ErrorBoundaryFallbackProps,
-  RequestStateProps,
-  InlineErrorProps,
-  FieldErrorProps,
-} from './components';
+export { createApiClient } from './httpClient';
+export type { ApiClient, ApiClientOptions, RequestInitOptions } from './clientTypes';
+export { stableKey } from './stableKey';
+export { useRequest } from './useRequest';
+export type { RequestStatus, UseRequestOptions, UseRequestResult } from './useRequest';
+export { useMutation, newRequestId } from './useMutation';
+export type { MutationContext, UseMutationOptions, UseMutationResult } from './useMutation';
+export { ErrorBoundary } from './ErrorBoundary';
+export type { ErrorBoundaryProps, ErrorBoundaryFallbackProps } from './ErrorBoundary';
+export { RequestState } from './RequestState';
+export type { RequestStateProps } from './RequestState';
+export { InlineError, FieldError, getFieldError } from './InlineErrors';
+export type { InlineErrorProps, FieldErrorProps } from './InlineErrors';

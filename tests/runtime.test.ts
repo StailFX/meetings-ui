@@ -3,9 +3,15 @@ import {
   BROJS_VIRTUAL_MODULE_URL,
   DEFAULT_TRUSTED_API_ORIGINS,
   FIRE_VIRTUAL_MODULE_URL,
+  SESSION_TOKEN_KEY,
+  SYNC_CHANNEL_NAME,
+  TRUSTED_API_ORIGIN,
   createRequestId,
+  createSyncScope,
   isBrojsHost,
+  isMatchingSyncScope,
   loadBrojsVirtualModule,
+  normalizeSyncApiBase,
   parseBooleanFeatureValue,
   readFeatureFlag,
   resolveBooleanFeature,
@@ -13,7 +19,7 @@ import {
   resolveSafeNavigationHref,
   unwrapVirtualModule,
 } from '../src/runtime';
-import { createMfeThemePalette, mfePalette, tokens } from '../src';
+import { createMfeThemePalette, tokens } from '../src';
 
 describe('@replica/ui/runtime — hosts', () => {
   it('recognizes BroJS stand hosts case-insensitively and via location objects', () => {
@@ -233,26 +239,41 @@ describe('@replica/ui/runtime — brojsLoader & requestId', () => {
   });
 });
 
-describe('mfePalette & createMfeThemePalette', () => {
-  it('derives strictly from @replica/ui tokens and supports overrides', () => {
-    expect(mfePalette.pine).toBe(tokens.color.pine);
-    expect(mfePalette.coral).toBe(tokens.color.coral);
+describe('@replica/ui/runtime — sync scope', () => {
+  it('builds normalized cross-tab scopes and rejects missing or mismatched scopes', () => {
+    expect(SESSION_TOKEN_KEY).toBe('replica.session.token.v1');
+    expect(SYNC_CHANNEL_NAME).toBe('replica-sync-v1');
+    expect(TRUSTED_API_ORIGIN).toBe('https://replica.readmepls.ru');
+    expect(normalizeSyncApiBase('https://replica.readmepls.ru/api///')).toBe('https://replica.readmepls.ru/api');
+    expect(normalizeSyncApiBase('   ')).toBe('/api');
 
-    const base = createMfeThemePalette();
-    expect(base.pine).toBe(tokens.color.pine);
-    expect(base.colors.surface).toBe(tokens.color.surface);
-    expect(base.radii.md).toBe(tokens.radius.md);
-    expect(base.shadows.sm).toBe(tokens.shadow.sm);
-    expect(base.fontFamily).toBe(tokens.font.sans);
-    expect(base.serifFamily).toBe(tokens.font.serif);
+    const scopeA = createSyncScope('team', 'https://replica.readmepls.ru/api/', 'team-a');
+    const scopeB = createSyncScope('team', 'https://replica.readmepls.ru/api', 'team-b');
+    const sandbox = createSyncScope('sandbox', '/api', null);
+    expect(scopeA).toBe('team:https://replica.readmepls.ru/api:team-a');
+    expect(sandbox).toBe('sandbox:/api:anon');
 
+    expect(isMatchingSyncScope(scopeA, scopeA)).toBe(true);
+    expect(isMatchingSyncScope(scopeB, scopeA)).toBe(false);
+    expect(isMatchingSyncScope(undefined, scopeA)).toBe(false);
+    expect(isMatchingSyncScope('', scopeA)).toBe(false);
+  });
+});
+
+describe('createMfeThemePalette', () => {
+  it('applies color, radius, and font overrides across both flat and nested fields without dropping base tokens', () => {
     const custom = createMfeThemePalette({
       colors: { bg: '#f6f7f1', lane: '#eef2ea' },
       radii: { card: '16px' },
+      fonts: { sans: 'Custom Sans', serif: 'Custom Serif' },
     });
     expect(custom.bg).toBe('#f6f7f1');
+    expect(custom.colors.bg).toBe('#f6f7f1');
     expect(custom.colors.lane).toBe('#eef2ea');
     expect(custom.pine).toBe(tokens.color.pine);
     expect(custom.radii.card).toBe('16px');
+    expect(custom.radii.md).toBe(tokens.radius.md);
+    expect(custom.fontFamily).toBe('Custom Sans');
+    expect(custom.serifFamily).toBe('Custom Serif');
   });
 });

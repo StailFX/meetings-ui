@@ -36,7 +36,6 @@ export function useComboboxState<V extends string>({
     }
     prevValueRef.current = value;
     if (!dirty) setQuery(selectedOption?.label ?? '');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, selectedOption?.label]);
 
   useEffect(() => {

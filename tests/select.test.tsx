@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Combobox, DatePicker, Select, type SelectOption } from '../src';
+import { useOutsideClick } from '../src/utils';
 
 const options: SelectOption[] = [
   { value: 'live', label: 'GigaChat' },
@@ -314,4 +315,30 @@ it('allows selection when the browser refuses the top layer', async () => {
     if (descriptor) Object.defineProperty(HTMLElement.prototype, 'showPopover', descriptor);
     else Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
   }
+});
+
+it('useOutsideClick tracks updated refs without stale closures while enabled stays true', () => {
+  const onOutside = jest.fn();
+  function Harness({ includeSecond }: { includeSecond: boolean }) {
+    const first = useRef<HTMLDivElement>(null);
+    const second = useRef<HTMLDivElement>(null);
+    useOutsideClick(includeSecond ? [first, second] : [first], onOutside, true);
+    return (
+      <div>
+        <div ref={first}>First</div>
+        <div ref={second}>Second</div>
+        <div>Outside</div>
+      </div>
+    );
+  }
+  const { rerender } = render(<Harness includeSecond={false} />);
+  fireEvent.mouseDown(screen.getByText('Second'));
+  expect(onOutside).toHaveBeenCalledTimes(1);
+
+  rerender(<Harness includeSecond={true} />);
+  fireEvent.mouseDown(screen.getByText('Second'));
+  expect(onOutside).toHaveBeenCalledTimes(1);
+
+  fireEvent.mouseDown(screen.getByText('Outside'));
+  expect(onOutside).toHaveBeenCalledTimes(2);
 });

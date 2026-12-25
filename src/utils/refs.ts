@@ -13,7 +13,6 @@ export function mergeRefs<T>(...refs: Array<Ref<T> | undefined>) {
 }
 
 export function useMergedRefs<T>(...refs: Array<Ref<T> | undefined>): (node: T | null) => void {
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => mergeRefs(...refs), refs);
 }
 
@@ -29,13 +28,17 @@ export function useOutsideClick(
   enabled: boolean,
 ) {
   const handlerRef = useRef(handler);
-  handlerRef.current = handler;
+  const refsRef = useRef(refs);
+  useIsoLayoutEffect(() => {
+    handlerRef.current = handler;
+    refsRef.current = refs;
+  });
   useEffect(() => {
     if (!enabled) return;
     const onDown = (e: MouseEvent | TouchEvent) => {
-      const t = e.target as Node | null;
-      if (!t) return;
-      if (refs.some((r) => r.current && r.current.contains(t))) return;
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (refsRef.current.some((ref) => ref.current && ref.current.contains(target))) return;
       handlerRef.current();
     };
     document.addEventListener('mousedown', onDown);
@@ -44,6 +47,5 @@ export function useOutsideClick(
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('touchstart', onDown);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
 }

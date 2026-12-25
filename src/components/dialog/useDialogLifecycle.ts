@@ -48,7 +48,6 @@ export function useDialogLifecycle({
       releaseScrollLock();
       if (previous && previous.isConnected && typeof previous.focus === 'function') previous.focus();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, uid, depth]);
 
   const onBackdropMouseDown = (e: MouseEvent<HTMLDivElement>) => {

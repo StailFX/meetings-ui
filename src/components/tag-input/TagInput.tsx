@@ -77,7 +77,7 @@ export function TagInput({
             onFocus={s.onFocus}
             onBlur={s.onBlur}
           />
-          {name && s.tags.map((tag, i) => <input key={i} type="hidden" name={name} value={tag} disabled={s.isDisabled} />)}
+          {name && s.tags.map((tag, i) => <input key={`${tag}-${i}`} type="hidden" name={name} value={tag} disabled={s.isDisabled} />)}
         </div>
       )}
     </FormField>

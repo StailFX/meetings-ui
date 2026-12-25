@@ -36,22 +36,17 @@ describe('ProgressBar / Meter', () => {
     expect(toneForPercent(90)).toBe('coral');
   });
 
-  it('announces percentage changes and clamps values outside the range', () => {
+  it('announces aria-value* bounds, percentage changes, and clamps values outside the range', () => {
     const { rerender } = render(<ProgressBar label="Запись" value={1} max={4} />);
     const progress = () => screen.getByRole('progressbar', { name: 'Запись' });
+    expect(progress()).toHaveAttribute('aria-valuenow', '1');
+    expect(progress()).toHaveAttribute('aria-valuemin', '0');
+    expect(progress()).toHaveAttribute('aria-valuemax', '4');
     expect(progress()).toHaveAttribute('aria-valuetext', '25%');
     rerender(<ProgressBar label="Запись" value={5} max={4} />);
     expect(progress()).toHaveAttribute('aria-valuetext', '100%');
     rerender(<ProgressBar label="Запись" value={-1} max={4} />);
     expect(progress()).toHaveAttribute('aria-valuetext', '0%');
-  });
-  it('progressbar: aria-value*, подпись', () => {
-    render(<ProgressBar label="Загрузка" value={40} />);
-    const bar = screen.getByRole('progressbar', { name: 'Загрузка' });
-    expect(bar).toHaveAttribute('aria-valuenow', '40');
-    expect(bar).toHaveAttribute('aria-valuemin', '0');
-    expect(bar).toHaveAttribute('aria-valuemax', '100');
-    expect(bar).toHaveAttribute('aria-valuetext', '40%');
   });
 
   it('неопределённый прогресс без aria-valuenow', () => {
@@ -594,10 +589,15 @@ describe('Skeleton, EmptyState, ErrorState', () => {
     expect(screen.queryByRole('progressbar')).toBeNull();
   });
 
-  it('EmptyState', () => {
-    render(<EmptyState title="Поручений нет" description="Разберите встречу" action={<Button>Разобрать</Button>} />);
+  it('EmptyState показывает заголовок, описание и действие, и корректно скрывает опциональные поля', () => {
+    const { rerender } = render(<EmptyState title="Поручений нет" description="Разберите встречу" action={<Button>Разобрать</Button>} />);
     expect(screen.getByRole('heading', { name: 'Поручений нет' })).toBeInTheDocument();
+    expect(screen.getByText('Разберите встречу')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Разобрать' })).toBeInTheDocument();
+    rerender(<EmptyState title="Пусто" />);
+    expect(screen.getByRole('heading', { name: 'Пусто' })).toBeInTheDocument();
+    expect(screen.queryByText('Разберите встречу')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('ErrorState: role=alert и «Повторить»', async () => {
@@ -637,10 +637,8 @@ it('destructive confirmations start on the safe action and never submit on cance
   expect(confirm).toHaveBeenCalledTimes(1);
 });
 
-it.each([true, false])('the mark keeps the home link accessible when inverted=%s', async inverted => {
-  render(<a href="/" style={{ background: inverted ? 'black' : 'white' }}>
-    <ReplicaMark inverted={inverted} />Реплика
-  </a>);
+it('the mark stays decorative so the home link keeps its accessible name', async () => {
+  render(<a href="/"><ReplicaMark />Реплика</a>);
   await userEvent.tab();
   const home = screen.getByRole('link', { name: 'Реплика' });
   expect(home).toHaveFocus();

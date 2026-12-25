@@ -96,4 +96,27 @@ describe('TagInput', () => {
     await userEvent.keyboard('{Enter}');
     expect(tags()).toEqual(['Борис', 'Виктор']);
   });
+
+  it('блокирует мутации внутри fieldset disabled и восстанавливает при снятии', async () => {
+    const onChange = jest.fn();
+    const view = render(
+      <fieldset disabled>
+        <TagInput label="Участники" defaultValue={['Анна']} onChange={onChange} />
+      </fieldset>,
+    );
+    const input = screen.getByRole('textbox', { name: 'Участники' });
+    expect(input).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Удалить Анна' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Удалить Анна' }));
+    expect(onChange).not.toHaveBeenCalled();
+
+    view.rerender(
+      <fieldset disabled={false}>
+        <TagInput label="Участники" defaultValue={['Анна']} onChange={onChange} />
+      </fieldset>,
+    );
+    expect(input).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Удалить Анна' }));
+    expect(onChange).toHaveBeenCalledWith([]);
+  });
 });

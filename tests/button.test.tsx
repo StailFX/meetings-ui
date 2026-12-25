@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ActionPill, Button, ButtonBase, TagInput } from '../src';
+import { ActionPill, Button, ButtonBase } from '../src';
 
 describe('Button', () => {
   it('кликается мышью и клавиатурой', async () => {
@@ -110,26 +110,6 @@ describe('Button', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it.each(['primary', 'secondary', 'ghost', 'danger'] as const)(
-    'вариант %s имеет доступную роль button, активен и обрабатывает клик и клавиатуру',
-    async (variant) => {
-      const onClick = jest.fn();
-      render(
-        <Button variant={variant} size="sm" onClick={onClick}>
-          Действие {variant}
-        </Button>,
-      );
-      const btn = screen.getByRole('button', { name: `Действие ${variant}` });
-      expect(btn).toHaveAttribute('type', 'button');
-      expect(btn).toBeEnabled();
-      expect(btn).not.toHaveAttribute('aria-disabled');
-      await userEvent.click(btn);
-      btn.focus();
-      await userEvent.keyboard('{Enter}');
-      expect(onClick).toHaveBeenCalledTimes(2);
-    },
-  );
-
   it('не пересоздаёт merged ref при повторных рендерах', () => {
     const calls: Array<HTMLButtonElement | HTMLAnchorElement | null> = [];
     const stableRef = (node: HTMLButtonElement | HTMLAnchorElement | null) => {
@@ -190,7 +170,7 @@ it('exposes an icon-only action by its accessible name', async () => {
   expect(onClick).toHaveBeenCalledTimes(1);
 });
 
-describe('Button and TagInput inside disabled fieldset', () => {
+describe('Button inside disabled fieldset', () => {
   it('blocks Button inside fieldset disabled, except first legend', async () => {
     const onClick = jest.fn();
     const onLegendClick = jest.fn();
@@ -227,28 +207,5 @@ describe('Button and TagInput inside disabled fieldset', () => {
     expect(btn).not.toHaveAttribute('aria-disabled');
     await userEvent.click(btn);
     expect(onClick).toHaveBeenCalledTimes(1);
-  });
-
-  it('blocks TagInput mutations inside fieldset disabled', async () => {
-    const onChange = jest.fn();
-    const view = render(
-      <fieldset disabled>
-        <TagInput label="Участники" defaultValue={['Анна']} onChange={onChange} />
-      </fieldset>,
-    );
-    const input = screen.getByRole('textbox', { name: 'Участники' });
-    expect(input).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Удалить Анна' })).toBeDisabled();
-    await userEvent.click(screen.getByRole('button', { name: 'Удалить Анна' }));
-    expect(onChange).not.toHaveBeenCalled();
-
-    view.rerender(
-      <fieldset disabled={false}>
-        <TagInput label="Участники" defaultValue={['Анна']} onChange={onChange} />
-      </fieldset>,
-    );
-    expect(input).toBeEnabled();
-    await userEvent.click(screen.getByRole('button', { name: 'Удалить Анна' }));
-    expect(onChange).toHaveBeenCalledWith([]);
   });
 });

@@ -90,4 +90,15 @@ describe('FileDropzone', () => {
     fireEvent.drop(zone, { dataTransfer: { files: [file('a.mp3', 'audio/mpeg')] } });
     expect(onFiles).toHaveBeenCalledTimes(1);
   });
+
+  it('does not crash when click target is a non-Element Text node inside the dropzone', () => {
+    render(<FileDropzone onFiles={() => undefined} label="Перетащите файл" />);
+    const labelEl = screen.getByText('Перетащите файл');
+    const textNode = labelEl.firstChild;
+    expect(textNode?.nodeType).toBe(Node.TEXT_NODE);
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const clickSpy = jest.spyOn(input, 'click').mockImplementation(() => undefined);
+    expect(() => fireEvent.click(textNode!)).not.toThrow();
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+  });
 });

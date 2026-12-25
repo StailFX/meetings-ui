@@ -50,7 +50,7 @@ describe('createApiClient: успех', () => {
     expect(init.method).toBe('GET');
     expect((init.headers as Record<string, string>)['X-Replica-Session']).toBe('tok');
     expect(init.credentials).toBe('include');
-    expect(init.signal).toBeDefined();
+    expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
   it('POST: JSON-тело, requestId в X-Request-Id, 204 → undefined', async () => {
@@ -187,15 +187,20 @@ describe('createApiClient: каждый kind', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('параллельные 401 дедуплицируют renewAnonymousSession и преобразуют его ошибки через toApiError', async () => {
+  it('параллельные 401 дедуплицируют renewAnonymousSession, сбрасывают lock после сбоя и преобразуют его ошибки через toApiError', async () => {
     let renewed = false;
-    let startedResolve!: () => void;
-    const renewStarted = new Promise<void>((r) => {
-      startedResolve = r;
+    let bothFetchedResolve!: () => void;
+    const bothFetched = new Promise<void>((r) => {
+      bothFetchedResolve = r;
     });
+    let renewStartedResolve!: () => void;
+    const renewStarted = new Promise<void>((r) => {
+      renewStartedResolve = r;
+    });
+    let initialFetchCount = 0;
     let resolveRenew!: () => void;
     const renew = jest.fn(() => {
-      startedResolve();
+      renewStartedResolve();
       return new Promise<void>((r) => {
         resolveRenew = () => {
           renewed = true;
@@ -203,14 +208,19 @@ describe('createApiClient: каждый kind', () => {
         };
       });
     });
-    const { api, fetchMock } = client(async (url) => (renewed ? json(200, { url }) : json(401, {})), {
-      legacyAnonymousSession: true,
-      renewAnonymousSession: renew,
-    });
+    const { api, fetchMock } = client(
+      async (url) => {
+        if (!renewed && ++initialFetchCount === 2) bothFetchedResolve();
+        return renewed ? json(200, { url }) : json(401, {});
+      },
+      {
+        legacyAnonymousSession: true,
+        renewAnonymousSession: renew,
+      },
+    );
     const p1 = api.get('/a');
     const p2 = api.get('/b');
-    await renewStarted;
-    await new Promise((r) => setTimeout(r, 0));
+    await Promise.all([bothFetched, renewStarted]);
     expect(renew).toHaveBeenCalledTimes(1);
     resolveRenew();
     await expect(Promise.all([p1, p2])).resolves.toEqual([
@@ -220,14 +230,24 @@ describe('createApiClient: каждый kind', () => {
     expect(renew).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(4);
 
-    const failing = client(async () => json(401, {}), {
-      legacyAnonymousSession: true,
-      renewAnonymousSession: async () => {
-        throw new TypeError('network down');
-      },
+    let renewAttempt = 0;
+    const flakyRenew = jest.fn(async () => {
+      renewAttempt += 1;
+      if (renewAttempt === 1) throw new TypeError('network down');
     });
-    const err = await failure(failing.api.get('/c'));
+    let recoverCall = 0;
+    const recovering = client(
+      async () => (++recoverCall === 1 ? json(401, {}) : recoverCall === 2 ? json(401, {}) : json(200, { ok: true })),
+      {
+        legacyAnonymousSession: true,
+        renewAnonymousSession: flakyRenew,
+      },
+    );
+    const err = await failure(recovering.api.get('/c'));
     expect(err.kind).toBe('network');
+    // Failed renewal must clear renewInFlight so the next 401 retries renewal cleanly.
+    await expect(recovering.api.get('/d')).resolves.toEqual({ ok: true });
+    expect(flakyRenew).toHaveBeenCalledTimes(2);
   });
 
   it('403 → forbidden, русский detail сервера используется', async () => {
@@ -382,10 +402,14 @@ describe('createApiClient: каждый kind', () => {
     expect(e.kind).toBe('bad_response');
   });
 
-  it('логирует только метод, путь без query, статус и code; тело не логируется', async () => {
+  it('по умолчанию не шумит в console.debug, а при debug: true логирует только метод, путь без query, статус и code', async () => {
     const debug = console.debug as jest.Mock;
-    const { api } = client(async () => json(422, { detail: 'секретный транскрипт', code: 'validation' }));
-    await failure(api.post('/runs?token=abc', { transcript: 'секретный транскрипт' }));
+    const silent = client(async () => json(422, { detail: 'секретный транскрипт', code: 'validation' }));
+    await failure(silent.api.post('/runs?token=abc', { transcript: 'секретный транскрипт' }));
+    expect(debug).not.toHaveBeenCalled();
+
+    const verbose = client(async () => json(422, { detail: 'секретный транскрипт', code: 'validation' }), { debug: true });
+    await failure(verbose.api.post('/runs?token=abc', { transcript: 'секретный транскрипт' }));
     const logged = debug.mock.calls.flat().join(' ');
     expect(logged).toContain('POST /runs → 422 (validation)');
     expect(logged).not.toContain('секретный');

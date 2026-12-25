@@ -72,8 +72,7 @@ export function useRequest<T>(
       return;
     }
     run('load');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [k, enabled]);
+  }, [k, enabled, run]);
 
   const reload = useCallback(() => {
     if (enabled) run('background');

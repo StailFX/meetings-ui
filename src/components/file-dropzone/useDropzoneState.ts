@@ -51,7 +51,7 @@ export function useDropzoneState({
     handle(e.dataTransfer?.files ?? null);
   };
   const onZoneClick = (e: MouseEvent<HTMLDivElement>) => {
-    if (inactive || (e.target as HTMLElement).closest('button')) return;
+    if (inactive || (e.target instanceof Element && e.target.closest('button'))) return;
     inputRef.current?.click();
   };
   const onInputChange = (e: ChangeEvent<HTMLInputElement>) => {

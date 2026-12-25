@@ -8,13 +8,13 @@ import { logDebug, resolveCredentials } from './requestHelpers';
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const timeouts = options.timeoutMs ?? { read: 15000, write: 30000 };
   const credentials = options.credentials ?? resolveCredentials(options.baseUrl);
-  const debugEnabled = options.debug !== false;
+  const debugEnabled = Boolean(options.debug);
   let renewInFlight: Promise<unknown> | null = null;
 
-  async function renewOnce(): Promise<void> {
+  async function renewOnce(renew: () => unknown): Promise<void> {
     if (!renewInFlight) {
       renewInFlight = Promise.resolve()
-        .then(() => options.renewAnonymousSession!())
+        .then(() => renew())
         .finally(() => {
           renewInFlight = null;
         });
@@ -33,8 +33,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       const err = errorFromResponse(res.status, parsed.json, res.headers.get('retry-after'));
       if (debugEnabled) logDebug(method, path, res.status, err.code);
       if (err.kind === 'unauthorized') {
-        if (options.legacyAnonymousSession && options.renewAnonymousSession && !retried) {
-          await renewOnce();
+        const renew = options.renewAnonymousSession;
+        if (options.legacyAnonymousSession && renew && !retried) {
+          await renewOnce(renew);
           return request<T>(method, path, body, init, true);
         }
         options.onUnauthorized?.(err);

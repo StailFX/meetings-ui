@@ -1,4 +1,4 @@
-import type { ComboboxOption } from './components/Combobox';
+import type { ComboboxOption } from './components/combobox/filter';
 
 const FALLBACK_ZONES = [
   'UTC',
@@ -46,10 +46,15 @@ export function formatUtcOffset(minutes: number): string {
 
 /** Список IANA-зон для Combobox, отсортированный по смещению. */
 export function getTimeZoneOptions(at: Date = new Date()): ComboboxOption[] {
-  const intl = Intl as unknown as { supportedValuesOf?: (k: string) => string[] };
   let zones: string[] = FALLBACK_ZONES;
   try {
-    if (typeof intl.supportedValuesOf === 'function') zones = intl.supportedValuesOf('timeZone');
+    const supportedValuesOf: unknown = Reflect.get(Intl, 'supportedValuesOf');
+    if (typeof supportedValuesOf === 'function') {
+      const candidate: unknown = supportedValuesOf.call(Intl, 'timeZone');
+      if (Array.isArray(candidate) && candidate.every((item): item is string => typeof item === 'string')) {
+        zones = candidate;
+      }
+    }
   } catch {
     /* оставить запасной список */
   }
